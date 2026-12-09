@@ -1,0 +1,80 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+
+    function isTeacher() {
+      return isSignedIn() && request.auth.token.role == 'teacher';
+    }
+
+    function isStudent() {
+      return isSignedIn() && request.auth.token.role == 'student';
+    }
+
+    function isValidSize(maxMb) {
+      return request.resource.size < maxMb * 1024 * 1024;
+    }
+
+    function isAllowedDocumentType() {
+      return request.resource.contentType.matches('application/pdf')
+        || request.resource.contentType.matches('image/.*')
+        || request.resource.contentType.matches('text/plain');
+    }
+
+    // Profile avatars: user can read any signed-in avatar, write only their own (< 2MB image)
+    match /avatars/{uid}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn()
+        && request.auth.uid == uid
+        && request.resource.contentType.matches('image/.*')
+        && isValidSize(2);
+    }
+
+    // Assignment reference materials uploaded by teachers/admins (< 10MB)
+    match /assignments/{assignmentId}/materials/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if (isAdmin() || isTeacher())
+        && isAllowedDocumentType()
+        && isValidSize(10);
+    }
+
+    // Student assignment submissions (< 10MB, scoped to student UID)
+    match /assignments/{assignmentId}/submissions/{uid}/{fileName} {
+      allow read: if isAdmin() || isTeacher() || (isStudent() && request.auth.uid == uid);
+      allow write: if isStudent()
+        && request.auth.uid == uid
+        && isAllowedDocumentType()
+        && isValidSize(10);
+    }
+
+    // Notice & Event attachments (admin/teacher write, signed-in read)
+    match /notices/{noticeId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if (isAdmin() || isTeacher())
+        && isAllowedDocumentType()
+        && isValidSize(10);
+    }
+
+    match /events/{eventId}/{fileName} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin()
+        && isAllowedDocumentType()
+        && isValidSize(10);
+    }
+
+    // College branding / logo
+    match /college/{fileName} {
+      allow read: if true;
+      allow write: if isAdmin()
+        && request.resource.contentType.matches('image/.*')
+        && isValidSize(2);
+    }
+  }
+}

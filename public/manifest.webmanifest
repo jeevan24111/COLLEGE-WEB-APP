@@ -1,0 +1,16 @@
+{
+  "name": "GEC Mosalehosahalli — College Web App",
+  "short_name": "GEC Portal",
+  "description": "Unified Web Platform for Students, Teachers and Administrators",
+  "start_url": "/login",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    }
+  ]
+}

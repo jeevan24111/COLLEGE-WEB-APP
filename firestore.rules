@@ -1,0 +1,268 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Helper Functions
+    // -------------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function hasUserDoc() {
+      return isSignedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isActiveUser() {
+      return hasUserDoc() && userDoc().data.isActive == true;
+    }
+
+    function userRole() {
+      return request.auth.token.role != null
+        ? request.auth.token.role
+        : (hasUserDoc() ? userDoc().data.role : null);
+    }
+
+    function isAdmin() {
+      return isActiveUser() && userRole() == 'admin';
+    }
+
+    function isTeacher() {
+      return isActiveUser() && userRole() == 'teacher';
+    }
+
+    function isStudent() {
+      return isActiveUser() && userRole() == 'student';
+    }
+
+    function isOwner(uid) {
+      return isActiveUser() && request.auth.uid == uid;
+    }
+
+    // Teacher assignment verification via deterministic or existence check
+    function isTeacherAssignedToSectionAndSubject(sectionId, subjectId) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/teacherAssignments/$(request.auth.uid + '_' + sectionId + '_' + subjectId));
+    }
+
+    function isTeacherAssignedToSection(sectionId) {
+      return isTeacher() &&
+        exists(/databases/$(database)/documents/teacherSections/$(request.auth.uid + '_' + sectionId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Users
+    // -------------------------------------------------------------------------
+    match /users/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      // Only trusted Cloud Functions / Admin SDK create users or change role/isActive
+      allow create: if false;
+      allow update: if isOwner(uid)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'phone', 'photoURL', 'notificationPreferences', 'updatedAt'])
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.isActive == resource.data.isActive
+        && request.resource.data.uid == resource.data.uid;
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Students & Teachers
+    // -------------------------------------------------------------------------
+    match /students/{studentId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.uid == request.auth.uid)
+        || (isTeacher() && isTeacherAssignedToSection(resource.data.sectionId));
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /teachers/{teacherId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /teacherAssignments/{assignmentId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /teacherSections/{docId} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Academic Structure (readable by active authenticated users, admin writes)
+    // -------------------------------------------------------------------------
+    match /departments/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /courses/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /academicYears/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /semesters/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /sections/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /subjects/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /timetables/{id} {
+      allow read: if isActiveUser();
+      allow write: if isAdmin();
+    }
+    match /collegeSettings/{id} {
+      // Public college branding/name can be read on login screen; only admin writes
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Class Sessions, Attendance & Summaries
+    // -------------------------------------------------------------------------
+    match /classSessions/{sessionId} {
+      allow read: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid)
+        || (isStudent() && exists(/databases/$(database)/documents/students/$(request.auth.uid))
+            && get(/databases/$(database)/documents/students/$(request.auth.uid)).data.sectionId == resource.data.sectionId);
+      // Direct writes blocked for non-admin; teachers submit attendance via trusted Cloud Function
+      allow create, update: if isAdmin();
+      allow delete: if false;
+    }
+
+    match /attendance/{attendanceId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid)
+        || (isTeacher() && isTeacherAssignedToSectionAndSubject(resource.data.sectionId, resource.data.subjectId));
+      // Attendance records must be written through trusted Cloud Functions for idempotency & audit trail
+      allow create, update, delete: if false;
+    }
+
+    match /attendanceSummaries/{summaryId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid)
+        || (isTeacher() && isTeacherAssignedToSectionAndSubject(resource.data.sectionId, resource.data.subjectId));
+      allow write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Examinations & Results
+    // -------------------------------------------------------------------------
+    match /examinations/{examId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /results/{resultId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid && resource.data.isPublished == true);
+      allow create, update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Notices & Events
+    // -------------------------------------------------------------------------
+    match /notices/{noticeId} {
+      allow read: if isActiveUser();
+      allow create: if isAdmin()
+        || (isTeacher()
+            && request.resource.data.postedBy == request.auth.uid
+            && request.resource.data.targetType in ['section', 'subject']);
+      allow update: if isAdmin()
+        || (isTeacher() && resource.data.postedBy == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /events/{eventId} {
+      allow read: if isActiveUser();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // -------------------------------------------------------------------------
+    // Assignments & Submissions
+    // -------------------------------------------------------------------------
+    match /assignments/{assignmentId} {
+      allow read: if isActiveUser();
+      allow create: if isAdmin()
+        || (isTeacher()
+            && request.resource.data.teacherUid == request.auth.uid
+            && isTeacherAssignedToSectionAndSubject(request.resource.data.sectionId, request.resource.data.subjectId));
+      allow update: if isAdmin()
+        || (isTeacher() && resource.data.teacherUid == request.auth.uid);
+      allow delete: if isAdmin();
+    }
+
+    match /assignmentSubmissions/{submissionId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid)
+        || (isTeacher() && exists(/databases/$(database)/documents/assignments/$(resource.data.assignmentId))
+            && get(/databases/$(database)/documents/assignments/$(resource.data.assignmentId)).data.teacherUid == request.auth.uid);
+      allow create: if isStudent()
+        && request.resource.data.studentUid == request.auth.uid
+        && request.resource.data.marks == null
+        && request.resource.data.feedback == null;
+      allow update: if isAdmin()
+        || (isStudent()
+            && resource.data.studentUid == request.auth.uid
+            && request.resource.data.studentUid == resource.data.studentUid
+            && request.resource.data.marks == resource.data.marks
+            && request.resource.data.feedback == resource.data.feedback)
+        || (isTeacher()
+            && exists(/databases/$(database)/documents/assignments/$(resource.data.assignmentId))
+            && get(/databases/$(database)/documents/assignments/$(resource.data.assignmentId)).data.teacherUid == request.auth.uid);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Fees & Fee Transactions (No student or teacher writes)
+    // -------------------------------------------------------------------------
+    match /fees/{feeId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid);
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /feeTransactions/{txId} {
+      allow read: if isAdmin()
+        || (isStudent() && resource.data.studentUid == request.auth.uid);
+      allow create: if isAdmin();
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Notifications, Device Tokens & Audit Logs
+    // -------------------------------------------------------------------------
+    match /notifications/{notificationId} {
+      allow read: if isAdmin() || (isActiveUser() && resource.data.recipientUid == request.auth.uid);
+      allow create: if false; // Created exclusively by Cloud Functions
+      allow update: if isActiveUser()
+        && resource.data.recipientUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead', 'readAt']);
+      allow delete: if false;
+    }
+
+    match /deviceTokens/{tokenId} {
+      allow read, create, update, delete: if isActiveUser()
+        && (resource == null ? request.resource.data.uid == request.auth.uid : resource.data.uid == request.auth.uid);
+    }
+
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow write: if false; // Immutable audit logs written only by Cloud Functions
+    }
+  }
+}
