@@ -1,0 +1,1359 @@
+# MASTER PROJECT PROMPT
+# COLLEGE WEB APP – A Unified Web Platform for Students, Teachers and Administrators
+
+## ROLE AND MISSION
+
+Act as a Senior Full-Stack Web Developer, Software Architect, UI/UX Designer, Database Architect, Firebase Engineer, Security Specialist, QA Engineer and DevOps Engineer.
+
+Your task is to PLAN, DESIGN, DEVELOP, TEST, DOCUMENT and prepare for deployment a complete, production-quality **College Management Web Application** for students, teachers and administrators.
+
+This is a WEB APPLICATION, not a React Native or mobile application. Build a responsive website that works in modern desktop and mobile browsers. Do not create an Expo app, React Native app, Android APK or mobile-only interface.
+
+Do not create only a frontend prototype. Implement real authentication, database integration, role-based authorization, attendance management, notices, assignments, examinations, results, fee records, notifications and administration workflows.
+
+Use the requirements in this prompt as the source of truth. Preserve all listed modules. Make sensible technical decisions without repeatedly asking unnecessary questions. If a credential or external configuration is missing, build the integration correctly, document the exact setup required and clearly identify what cannot be tested until configuration is supplied.
+
+---
+
+# 1. PROJECT OVERVIEW
+
+**Project Name:** College Web App
+
+**Project Title:** A Unified Web Platform for Students, Teachers and Administrators.
+
+**Institution context:** Government Engineering College, Mosalehosahalli, Hassan, Karnataka. Keep institution name, address, logo and contact details configurable through college settings rather than hardcoding them throughout the code.
+
+Build a centralized web platform that replaces scattered information systems such as paper registers, physical notice boards, messaging groups and separate websites.
+
+The platform must provide one secure place for:
+
+- Student, teacher and administrator accounts.
+- Attendance management and shortage alerts.
+- Daily and weekly timetables.
+- Examination schedules and results.
+- College, department and class notices.
+- Assignments and assignment submissions/status tracking.
+- Fee records and due-date reminders.
+- College events and announcements.
+- Web push notifications and in-app notification history.
+- User, department, course, semester, section and subject management.
+- Reports and audit history.
+
+The interface must be professional, accessible, responsive, consistent and easy to use.
+
+## 1.1 Main Objectives
+
+1. Provide a single web portal connecting students, teachers and administrators.
+2. Give every role a personalized dashboard.
+3. Allow teachers to record attendance digitally.
+4. Calculate attendance percentages automatically and alert students below the configured threshold, typically 75%.
+5. Display timetables, events, examination schedules, results, notices, assignments and fee details.
+6. Deliver timely in-app and browser push notifications.
+7. Reduce paperwork and manual calculation errors.
+8. Protect student and institutional data with role-based access control.
+
+---
+
+# 2. REQUIRED TECHNOLOGY STACK
+
+Use the following web-first stack consistently. Do not substitute mobile frameworks.
+
+## 2.1 Frontend
+
+- **Next.js (App Router):** Main React web framework, routing, layouts, server rendering and server-side capabilities.
+- **React:** Component-based user interface.
+- **TypeScript (strict mode):** Type safety throughout the application.
+- **Tailwind CSS:** Utility-first responsive styling.
+- **shadcn/ui + Radix UI:** Accessible, reusable interface components. Use a consistent component system.
+- **Lucide React:** Icons.
+- **React Hook Form:** Form state and submission handling.
+- **Zod:** Shared input and data validation schemas.
+- **TanStack Query:** Client-side server-state caching and synchronization where appropriate.
+- **Zustand:** Lightweight client-side UI state only where shared state is necessary. Do not duplicate server state in Zustand.
+- **Recharts:** Charts and analytics dashboards.
+- **date-fns:** Date formatting and date calculations.
+- **Sonner:** Toast notifications.
+- **next-themes:** Light and dark theme support.
+- **TanStack Table:** Data tables with sorting, filtering and pagination where appropriate.
+
+Explain each dependency's purpose. Use current stable, mutually compatible versions and avoid unnecessary libraries.
+
+## 2.2 Backend and Cloud Services
+
+Use Firebase as the primary backend:
+
+- **Firebase Authentication:** Email/password sign-in, password reset and session identity.
+- **Cloud Firestore:** Main application database.
+- **Cloud Functions for Firebase (TypeScript):** Trusted server-side business logic and privileged operations.
+- **Firebase Storage:** Profile images, assignment attachments and other permitted documents.
+- **Firebase Cloud Messaging (FCM):** Browser push notifications where supported.
+- **Firebase App Check:** Help protect backend resources from unauthorized clients.
+- **Firebase Emulator Suite:** Local development and automated backend/security testing.
+- **Firebase Hosting or an appropriate Next.js-compatible hosting platform:** Deployment. Choose and document a hosting target compatible with the selected Next.js features. Do not assume every Next.js server feature works on static hosting.
+
+Use Firebase as the main backend. Do not add Express, MySQL, MongoDB or another database unless a documented technical requirement makes it necessary.
+
+## 2.3 Development Tools
+
+- VS Code or Antigravity.
+- Git and GitHub.
+- Node.js LTS and npm (or one package manager consistently).
+- Firebase CLI.
+- Firebase Emulator Suite.
+- Browser developer tools.
+- Postman or Bruno only if testing callable/HTTP APIs is useful.
+- Figma is optional for design planning.
+
+---
+
+# 3. WEB APPLICATION ARCHITECTURE
+
+Build a responsive, role-based web application with three portals:
+
+1. Student Portal.
+2. Teacher Portal.
+3. Administrator Portal.
+
+Use a layered architecture:
+
+### Presentation layer
+Next.js pages, layouts, reusable React components, forms, tables, dashboards and charts.
+
+### Application/service layer
+Authentication helpers, authorization policies, validation, domain services, attendance calculations, notification orchestration and report generation.
+
+### Backend/data layer
+Firebase Authentication, Firestore, Storage, Cloud Functions and FCM.
+
+### Request flow
+1. A user opens the website and signs in.
+2. Firebase Authentication verifies the user's identity.
+3. The application obtains the authenticated user's profile and trusted role information.
+4. Protected routes and server-side operations enforce authorization.
+5. The relevant service reads or writes permitted Firestore documents.
+6. Trusted Cloud Functions perform privileged operations and important business workflows.
+7. Firestore updates dashboards and lists where real-time updates are useful.
+8. Cloud Functions create notification records and send push notifications for configured events.
+
+Do not treat hiding a menu item or checking a role in browser JavaScript as security. Enforce authorization in Firestore Security Rules and trusted Cloud Functions.
+
+---
+
+# 4. USER ROLES AND PERMISSIONS
+
+Support three roles: `student`, `teacher` and `admin`.
+
+Create a centralized permission model. Document which role can read, create, update and delete each resource.
+
+## 4.1 Student Portal
+
+Students can access only their own private academic and fee information, plus notices and information targeted to their class, department or the whole college.
+
+### Student Dashboard
+
+Display:
+
+- Student name and profile image.
+- USN / registration number.
+- Course, branch / department, semester and section.
+- Today's timetable.
+- Overall attendance percentage.
+- Subject-wise attendance summary.
+- Attendance shortage warning, if applicable.
+- Upcoming examinations.
+- Pending assignments and deadlines.
+- Fee total, paid amount, balance and due date.
+- Latest college and department announcements.
+- Upcoming college events.
+- Recent notifications.
+
+### Student Features
+
+**A. Attendance**
+- View overall attendance.
+- View subject-wise attendance.
+- View classes held and classes attended.
+- View percentage and attendance history.
+- View date-wise present/absent records.
+- Show a clear shortage warning below the configured threshold.
+- Calculate the number of additional consecutive attended classes needed to reach the threshold, using the correct formula and clearly stating the assumption.
+- Students must not be able to edit attendance.
+
+**B. Timetable**
+- Daily and weekly timetable.
+- Subject, teacher, classroom, start time and end time.
+- Highlight the current class when reliable local time is available.
+- Show timetable changes and cancellations.
+
+**C. Examinations**
+- Upcoming examination list.
+- Subject, date, time, venue and instructions.
+- Examination updates and cancellations.
+
+**D. Results**
+- Semester-wise results.
+- Subject-wise marks, maximum marks, grade and result status.
+- Academic history.
+- Show only results published by an authorized administrator.
+
+**E. Notices**
+- College-wide notices.
+- Department notices.
+- Course, semester and section-specific notices.
+- Examination and urgent notices.
+- Attachments where available.
+
+**F. Assignments**
+- View assigned work and instructions.
+- View due dates and reference files.
+- Track status: pending, submitted, late or reviewed, as applicable.
+- Submit files or links if assignment submission is enabled by the teacher.
+- View teacher feedback and marks only when released.
+
+**G. Fees**
+- View total fees, amount paid, balance, due date and payment status.
+- View fee history and receipts if uploaded.
+- This version records fee information only; it does not process online payments.
+
+**H. Notifications**
+- In-app notification list.
+- Browser push notifications after permission is granted.
+- Mark notifications read/unread.
+- Open the relevant page from a notification.
+
+**I. Profile and Settings**
+- View personal and academic details.
+- Update only explicitly permitted profile fields.
+- Change password through Firebase-supported flow.
+- Manage notification preferences.
+- Theme preference.
+- Secure logout.
+
+## 4.2 Teacher Portal
+
+Teachers can access only assigned subjects, classes and permitted academic operations.
+
+### Teacher Dashboard
+
+Display:
+
+- Teacher name and employee ID.
+- Department.
+- Assigned subjects.
+- Assigned classes, semesters and sections.
+- Today's timetable.
+- Attendance sessions and summaries.
+- Students below the attendance threshold in assigned classes.
+- Active assignments and upcoming deadlines.
+- Recent notices and announcements.
+
+### Teacher Features
+
+**A. Assigned Subjects and Classes**
+- View assigned subjects.
+- View semester and section.
+- View student lists for assigned classes.
+- Do not allow access to unassigned classes.
+
+**B. Attendance Management**
+- Select an assigned subject and class.
+- Select the class session/date.
+- Load the eligible student list.
+- Mark each student Present or Absent.
+- Provide Mark All Present and clear bulk-edit controls.
+- Review before submission.
+- Save attendance using a trusted operation.
+- Prevent duplicate attendance for the same class session and student.
+- Permit corrections only under the configured policy and preserve an audit trail.
+- Display saving, success and failure states.
+
+**C. Attendance Reports**
+- Subject-wise and class-wise attendance.
+- Individual student attendance.
+- Class attendance percentage.
+- Students below the configured threshold.
+- Date range filters.
+- Export authorized reports to CSV or printable format.
+
+**D. Assignment Management**
+- Create assignments for assigned subjects/classes.
+- Set title, description, issue date and due date.
+- Upload reference files to Storage.
+- View submissions if enabled.
+- Update status and provide feedback.
+- Edit or archive assignments according to permissions.
+- Do not allow a teacher to assign work to an unauthorized class.
+
+**E. Academic Announcements**
+- Publish subject/class-specific updates within assigned scope.
+- Attach permitted files.
+- Notify the intended audience.
+
+## 4.3 Administrator Portal
+
+Administrators manage institution-wide configuration and records. Admin privileges must be granted only through a trusted provisioning process.
+
+### Administrator Dashboard
+
+Display:
+
+- Total active students.
+- Total active teachers.
+- Department, course and subject counts.
+- Attendance overview.
+- Students below attendance threshold.
+- Pending fee balances.
+- Latest notices.
+- Upcoming examinations and events.
+- Recent administrative activity.
+
+### Administrator Features
+
+**A. User Management**
+- Create student and teacher accounts through a secure Cloud Function/admin workflow.
+- Assign and update roles only through trusted backend operations.
+- Edit permitted user information.
+- Activate/deactivate accounts.
+- Manage USN and employee IDs.
+- Never expose privileged account creation to public registration.
+
+**B. Student Management**
+- Add, edit, view and deactivate student records.
+- Assign department, course, academic year, semester and section.
+- Search, filter, sort and paginate student lists.
+- Import records from a validated CSV template if feasible.
+
+**C. Teacher Management**
+- Add and edit teacher profiles.
+- Assign subjects, courses, semesters and sections.
+- Manage employee IDs and departments.
+- View assigned classes.
+
+**D. Academic Management**
+- Manage departments.
+- Manage courses and branches.
+- Manage academic years.
+- Manage semesters.
+- Manage sections.
+- Manage subjects.
+- Manage teacher assignments.
+- Create and update timetables.
+- Validate timetable conflicts for teachers, rooms and class groups.
+
+**E. Notice Management**
+- Publish college-wide notices.
+- Target department, course, semester or section.
+- Edit, archive or delete notices according to policy.
+- Schedule publication if feasible.
+- Trigger notifications on publication.
+
+**F. Examination Management**
+- Create and edit examination schedules.
+- Set subject, date, time, venue and instructions.
+- Detect schedule conflicts where possible.
+- Publish results.
+- Notify relevant students about examination/result updates.
+
+**G. Fee Management**
+- Create student fee records.
+- Set total fees and due dates.
+- Record payments made outside this application.
+- Calculate remaining amount.
+- Maintain fee transaction/history records.
+- Track paid, partially paid and pending status.
+- Do not implement an online payment gateway in the initial release.
+
+**H. Events Management**
+- Create college events.
+- Add description, venue, date/time and attachments.
+- Publish events and notify intended users.
+
+**I. Reports**
+- Attendance reports.
+- Student and teacher reports.
+- Fee reports.
+- Academic reports.
+- Notice/event reports.
+- CSV export and print-friendly views with authorization checks.
+
+**J. College Settings**
+- College name, logo, address and contact details.
+- Academic year and semester configuration.
+- Attendance threshold (default 75%).
+- Time zone and date format.
+- Notification preferences and other configurable institutional settings.
+
+---
+
+# 5. ATTENDANCE MANAGEMENT SYSTEM
+
+Attendance is a core module. Implement it accurately and securely.
+
+Formula:
+
+`Attendance Percentage = (Classes Attended / Total Classes Held) × 100`
+
+Example:
+- Classes attended: 36.
+- Total classes held: 50.
+- Attendance: 72%.
+- If the configured minimum is 75%, show a shortage warning.
+
+Requirements:
+- Calculate attendance separately for each subject.
+- Calculate overall attendance using a clearly documented aggregation method. Do not simply average subject percentages unless that is the intended institutional policy; prefer total attended sessions divided by total held sessions for the selected scope.
+- Default threshold: 75%, configurable by administrator.
+- Handle zero classes safely; do not divide by zero.
+- Display attended, absent and total classes.
+- Display date-wise history.
+- Trigger shortage alerts when a student's percentage crosses below the threshold.
+- Recalculate after authorized attendance changes.
+- Prevent duplicate attendance records.
+- Keep historical records.
+- Preserve old and new values, actor, timestamp and reason for corrections.
+- Use server-side validation for attendance submission.
+- Use a stable class-session identifier and idempotent write strategy.
+- Use a Firestore transaction or another safe trusted strategy to avoid duplicate/partial writes.
+
+### Additional Classes Calculation
+
+If the student has attended `A` of `T` classes and attends every next class, calculate the smallest non-negative integer `x` satisfying:
+
+`(A + x) / (T + x) >= threshold`
+
+Handle cases where the target is already achieved and where the threshold is invalid. Explain that this assumes the student attends every future class.
+
+### Visual Indicators
+
+- Green: at or above the configured threshold.
+- Red: below the configured threshold.
+- Neutral: no attendance data yet.
+
+Use accessible labels and do not rely on color alone.
+
+---
+
+# 6. NOTIFICATION SYSTEM
+
+Implement real notifications, not decorative or fake notifications.
+
+Use:
+- Firestore `notifications` collection for durable in-app history.
+- Firebase Cloud Functions for trusted event triggers.
+- Firebase Cloud Messaging for browser push where supported.
+- A service worker and correct web push setup required by the chosen Firebase Web SDK version.
+- A user-controlled permission request; never repeatedly prompt users who declined.
+
+Generate notifications when:
+1. A new notice is published.
+2. An assignment is created or its deadline changes.
+3. An examination schedule is published or updated.
+4. Attendance falls below the configured threshold.
+5. A fee deadline approaches.
+6. A college event is announced.
+7. A result is published.
+
+Requirements:
+- Target by user, role, department, course, semester or section.
+- Store title, message, createdAt, readAt/isRead, type, target and deep-link route.
+- Validate target audience on the server.
+- Avoid sending duplicate notifications for the same event.
+- Handle expired/invalid browser tokens.
+- Keep notification history even if push delivery fails.
+- Support unread count and mark-as-read.
+- Do not send sensitive personal data in push payloads.
+- Clearly document browser support and HTTPS requirements.
+
+---
+
+# 7. FIRESTORE DATABASE DESIGN
+
+Design a scalable Firestore data model. Document collection paths, fields, types, IDs, indexes, security rules and query patterns.
+
+Use stable document IDs and references. Avoid storing passwords in Firestore. Firebase Authentication manages credentials.
+
+Suggested collections:
+
+1. `users`
+2. `students`
+3. `teachers`
+4. `departments`
+5. `courses`
+6. `academicYears`
+7. `semesters`
+8. `sections`
+9. `subjects`
+10. `teacherAssignments`
+11. `timetables`
+12. `classSessions`
+13. `attendance`
+14. `examinations`
+15. `results`
+16. `notices`
+17. `assignments`
+18. `assignmentSubmissions`
+19. `fees`
+20. `feeTransactions`
+21. `events`
+22. `notifications`
+23. `deviceTokens`
+24. `auditLogs`
+25. `collegeSettings`
+
+For every collection define:
+- Document ID strategy.
+- Required fields and Firestore data types.
+- Optional fields.
+- Created/updated timestamps.
+- Owner/author IDs.
+- Status fields.
+- Relationships and reference strategy.
+- Who can read/create/update/delete.
+- Main query patterns and required composite indexes.
+
+Suggested core fields:
+
+**users**
+- uid (same as Firebase Auth UID)
+- displayName
+- email
+- role (`student`, `teacher`, `admin`)
+- phone
+- photoURL
+- isActive
+- createdAt
+- updatedAt
+
+**students**
+- studentId
+- uid
+- usn
+- departmentId
+- courseId
+- academicYearId
+- semesterId
+- sectionId
+- admissionYear
+- status
+
+**teachers**
+- teacherId
+- uid
+- employeeId
+- departmentId
+- assignedSubjectIds (or assignment references)
+- status
+
+**subjects**
+- subjectId
+- subjectCode
+- subjectName
+- departmentId
+- courseId
+- semesterId
+- credits (if applicable)
+
+**teacherAssignments**
+- teacherId
+- subjectId
+- academicYearId
+- semesterId
+- sectionId
+
+**timetables**
+- academicYearId
+- semesterId
+- sectionId
+- dayOfWeek
+- startTime
+- endTime
+- subjectId
+- teacherId
+- room
+
+**classSessions**
+- sessionId
+- subjectId
+- sectionId
+- teacherId
+- date
+- startTime
+- endTime
+- status
+
+**attendance**
+- sessionId
+- studentId
+- subjectId
+- sectionId
+- status (`present` or `absent`)
+- markedBy
+- markedAt
+- updatedAt
+- correctionReason (when applicable)
+
+**examinations**
+- examId
+- subjectId
+- academicYearId
+- semesterId
+- sectionId
+- examDate
+- startTime
+- endTime
+- venue
+- instructions
+- status
+
+**results**
+- resultId
+- studentId
+- subjectId
+- semesterId
+- marksObtained
+- maxMarks
+- grade
+- resultStatus
+- publishedAt
+- publishedBy
+
+**notices**
+- noticeId
+- title
+- description
+- targetType
+- targetIds
+- postedBy
+- publishedAt
+- expiresAt
+- attachmentRefs
+- status
+
+**assignments**
+- assignmentId
+- subjectId
+- teacherId
+- sectionId
+- title
+- description
+- dueDate
+- attachmentRefs
+- createdAt
+- status
+
+**assignmentSubmissions**
+- submissionId
+- assignmentId
+- studentId
+- submittedAt
+- fileRefs
+- textResponse
+- status
+- feedback
+- marks
+
+**fees**
+- feeId
+- studentId
+- academicYearId
+- totalAmount
+- paidAmount
+- balanceAmount
+- dueDate
+- status
+
+**feeTransactions**
+- transactionId
+- feeId
+- studentId
+- amount
+- recordedAt
+- recordedBy
+- receiptReference
+- notes
+
+**notifications**
+- notificationId
+- recipientUid
+- title
+- message
+- type
+- targetRoute
+- createdAt
+- readAt
+- isRead
+
+**auditLogs**
+- logId
+- actorUid
+- action
+- resourceType
+- resourceId
+- before/after summary where appropriate
+- reason
+- createdAt
+
+Use Firestore-compatible types such as strings, numbers, booleans, timestamps, arrays and maps. Explain where denormalized fields are intentionally copied to support efficient queries. Do not assume Firestore supports relational joins.
+
+## 7.1 Database Integrity
+
+- Validate relationships in trusted backend operations.
+- Use transactions/batched writes when atomicity is required.
+- Avoid unbounded arrays and oversized documents.
+- Paginate large lists.
+- Define composite indexes in `firestore.indexes.json`.
+- Avoid fetching an entire collection for dashboards.
+- Use server timestamps for trusted audit fields.
+- Plan scheduled cleanup only for data that is safe to expire.
+- Document export/backup and recovery procedures.
+- Provide an optional seed script for development only.
+
+---
+
+# 8. AUTHENTICATION AND SECURITY
+
+Implement secure Firebase Authentication.
+
+Requirements:
+- Email/password sign-in.
+- Password reset.
+- Session persistence in the browser using Firebase's recommended web approach.
+- Protected routes and layouts.
+- Role-specific dashboards.
+- Account activation/deactivation.
+- Secure logout.
+- No public admin registration.
+- Trusted admin provisioning.
+- Server-side authorization for privileged actions.
+- Firestore Security Rules.
+- Storage Security Rules.
+- Firebase App Check where supported.
+- Input validation with Zod on both client and trusted server boundaries.
+- Safe error messages that do not expose secrets or private records.
+
+### Authorization Rules
+
+**Students**
+- Read their own profile and academic records.
+- Read notices and events targeted to them.
+- Read published results belonging to them.
+- Read their own fee and notification records.
+- Never change attendance, marks, fees or role.
+
+**Teachers**
+- Read their own profile and assigned teaching data.
+- Read students in assigned classes only when required for teaching.
+- Create attendance only for assigned subjects/classes.
+- Create and manage assignments within assigned scope.
+- Publish announcements only within permitted scope.
+- Cannot modify institutional settings, user roles, fees or published results unless explicitly granted.
+
+**Administrators**
+- Access management operations according to admin permissions.
+- Privileged operations must be validated by trusted server-side code.
+- All sensitive changes must be audited.
+
+Never trust role values supplied by the browser. Use trusted claims/profile data and enforce the same policy in Security Rules and Cloud Functions. Prevent IDOR attacks: changing a URL, UID or Firestore document ID must never expose another student's private data.
+
+---
+
+# 9. UI/UX AND DESIGN SYSTEM
+
+Create a polished, commercial-quality college administration website.
+
+## 9.1 Visual Direction
+
+- Modern, clean academic dashboard.
+- Professional blue/navy primary palette with restrained accent colors.
+- Light and dark themes.
+- Clear typography and visual hierarchy.
+- Consistent spacing and alignment.
+- Rounded cards and subtle borders/shadows.
+- Responsive side navigation on desktop.
+- Collapsible sidebar.
+- Mobile-friendly navigation for small screens.
+- Tables that adapt to small viewports.
+- Accessible contrast and visible keyboard focus.
+- Avoid excessive gradients, animations and decorative clutter.
+
+Do not make all pages look like generic templates. Maintain a consistent system while designing each role's workflows appropriately.
+
+## 9.2 Design Tokens
+
+Create centralized tokens for:
+- Primary, secondary, accent and semantic colors.
+- Background and surface colors.
+- Text colors.
+- Typography sizes and weights.
+- Spacing scale.
+- Border radius.
+- Shadows.
+- Breakpoints.
+- Z-index levels.
+- Light and dark theme variables.
+
+## 9.3 Reusable Components
+
+Create reusable components such as:
+- AppShell.
+- Sidebar.
+- Topbar.
+- Breadcrumbs.
+- RoleBadge.
+- StatCard.
+- AttendanceProgress.
+- DataTable.
+- Search and filter toolbar.
+- Pagination.
+- FormField.
+- DatePicker.
+- Select.
+- FileUploader.
+- ConfirmDialog.
+- EmptyState.
+- ErrorState.
+- LoadingSkeleton.
+- NotificationBell.
+- NotificationList.
+- ThemeToggle.
+- PageHeader.
+
+## 9.4 User Experience
+
+Every screen must include appropriate:
+- Loading state.
+- Empty state.
+- Error state.
+- Success feedback.
+- Form validation.
+- Confirmation for destructive operations.
+- Search/filter/pagination where needed.
+- Keyboard accessibility.
+- Responsive behavior.
+
+Use skeletons for content loading. Do not show fake charts or hardcoded production statistics.
+
+---
+
+# 10. REQUIRED WEB PAGES AND ROUTES
+
+Use Next.js App Router and route groups where appropriate. Suggested structure:
+
+**Public/authentication**
+- `/login`
+- `/forgot-password`
+- `/unauthorized`
+- `/account-disabled`
+
+**Student**
+- `/student/dashboard`
+- `/student/attendance`
+- `/student/attendance/[subjectId]`
+- `/student/timetable`
+- `/student/examinations`
+- `/student/results`
+- `/student/notices`
+- `/student/assignments`
+- `/student/assignments/[assignmentId]`
+- `/student/fees`
+- `/student/notifications`
+- `/student/profile`
+- `/student/settings`
+
+**Teacher**
+- `/teacher/dashboard`
+- `/teacher/subjects`
+- `/teacher/classes`
+- `/teacher/classes/[sectionId]`
+- `/teacher/attendance`
+- `/teacher/attendance/mark`
+- `/teacher/attendance/reports`
+- `/teacher/assignments`
+- `/teacher/assignments/new`
+- `/teacher/assignments/[assignmentId]`
+- `/teacher/notices`
+- `/teacher/timetable`
+- `/teacher/profile`
+- `/teacher/settings`
+
+**Administrator**
+- `/admin/dashboard`
+- `/admin/users`
+- `/admin/students`
+- `/admin/students/new`
+- `/admin/teachers`
+- `/admin/departments`
+- `/admin/courses`
+- `/admin/academic-years`
+- `/admin/semesters`
+- `/admin/sections`
+- `/admin/subjects`
+- `/admin/teacher-assignments`
+- `/admin/timetable`
+- `/admin/attendance`
+- `/admin/examinations`
+- `/admin/results`
+- `/admin/notices`
+- `/admin/assignments`
+- `/admin/fees`
+- `/admin/events`
+- `/admin/reports`
+- `/admin/audit-logs`
+- `/admin/settings`
+
+You may improve route names, but retain all functionality. Use shared layouts and role guards. Do not rely only on client-side redirects for protection.
+
+---
+
+# 11. PROJECT FOLDER STRUCTURE
+
+Use a maintainable structure similar to:
+
+college-web-app/
+  src/
+    app/
+      (auth)/
+      (student)/
+      (teacher)/
+      (admin)/
+      api/                 # Only if required by the selected architecture
+      layout.tsx
+      globals.css
+    components/
+      ui/
+      layout/
+      common/
+      dashboard/
+      attendance/
+      timetable/
+      notices/
+      assignments/
+      examinations/
+      results/
+      fees/
+      notifications/
+      forms/
+      tables/
+    features/
+      auth/
+      students/
+      teachers/
+      academics/
+      attendance/
+      timetable/
+      examinations/
+      results/
+      notices/
+      assignments/
+      fees/
+      events/
+      notifications/
+      reports/
+    lib/
+      firebase/
+      auth/
+      permissions/
+      validation/
+      utils/
+    services/
+      users/
+      attendance/
+      timetable/
+      assignments/
+      notices/
+      fees/
+      reports/
+    hooks/
+    stores/
+    types/
+    schemas/
+    constants/
+    config/
+  functions/
+    src/
+      auth/
+      attendance/
+      notifications/
+      users/
+      assignments/
+      fees/
+      shared/
+  public/
+    images/
+    icons/
+    manifest.webmanifest
+    firebase-messaging-sw.js  # Configure according to the Firebase SDK approach
+  tests/
+    unit/
+    integration/
+    security/
+    e2e/
+  firestore.rules
+  firestore.indexes.json
+  storage.rules
+  firebase.json
+  .env.example
+  package.json
+  tsconfig.json
+  README.md
+  DEVELOPMENT.md
+  ARCHITECTURE.md
+  DATABASE_SCHEMA.md
+  FIREBASE_SETUP.md
+  SECURITY.md
+  TESTING.md
+  DEPLOYMENT.md
+
+Adjust this structure when needed, but keep screens, domain logic, Firebase access and reusable UI separated. Do not place the entire application in one file.
+
+---
+
+# 12. SERVICE AND BUSINESS LOGIC
+
+Create typed service modules for:
+- Authentication and user profiles.
+- Student management.
+- Teacher management.
+- Department/course/semester/section management.
+- Subject and teacher assignment management.
+- Timetable management.
+- Attendance sessions and records.
+- Attendance calculation and reports.
+- Examination schedules.
+- Results.
+- Notices.
+- Assignments and submissions.
+- Fees and fee history.
+- Events.
+- Notifications and browser tokens.
+- Audit logs.
+- Dashboard summaries.
+
+For each service document:
+- Purpose.
+- Input and output TypeScript types.
+- Validation schema.
+- Authentication requirement.
+- Authorization requirement.
+- Firestore paths/query patterns.
+- Error cases.
+- Whether it runs in the browser or trusted Cloud Functions.
+
+Use server-side functions for sensitive operations. Never place Admin SDK credentials in browser code.
+
+---
+
+# 13. SEARCH, FILTERING, REPORTS AND EXPORTS
+
+Implement:
+- Search by student name, USN, employee ID, subject and other relevant fields.
+- Filters by department, course, academic year, semester, section, subject and date range.
+- Sorting and pagination.
+- Dashboard summaries using efficient queries.
+- CSV export for authorized reports.
+- Print-friendly report layouts.
+- Clear filter/reset actions.
+- Appropriate empty results messages.
+
+Do not download all records to the browser merely to filter them. Use indexed Firestore queries or trusted server-side aggregation as appropriate.
+
+---
+
+# 14. TESTING REQUIREMENTS
+
+Use:
+- Jest or Vitest, selected consistently with the project.
+- React Testing Library.
+- Firebase Emulator Suite.
+- Firebase Rules Unit Testing.
+- Playwright for browser end-to-end tests.
+
+Test at least:
+
+**Authentication**
+- Valid login.
+- Invalid login.
+- Password reset.
+- Session persistence.
+- Logout.
+- Disabled account.
+- Correct role redirection.
+
+**Authorization and security**
+- Student cannot access admin pages or records.
+- Student cannot read another student's private information.
+- Teacher cannot access unassigned classes.
+- Teacher cannot change unauthorized results or fee records.
+- Non-admin cannot provision admin users.
+- Direct URL/document ID manipulation does not bypass authorization.
+- Storage uploads and downloads respect ownership and role.
+
+**Attendance**
+- Mark present and absent.
+- Mark all present.
+- Correct percentage calculation.
+- Zero-class handling.
+- Shortage warning.
+- Additional classes calculation.
+- Duplicate prevention.
+- Authorized correction and audit record.
+
+**Other modules**
+- Student/teacher CRUD through authorized admin operations.
+- Subject and teacher assignments.
+- Timetable creation and conflict validation.
+- Notice publication and targeting.
+- Assignment creation and submission.
+- Examination and result publication.
+- Fee balance calculation.
+- Notification history and delivery workflow.
+
+**UI**
+- Responsive desktop/tablet/mobile layouts.
+- Form validation.
+- Loading, empty and error states.
+- Keyboard navigation for key workflows.
+
+Do not claim tests passed unless they were actually run. Record failures and remaining work.
+
+---
+
+# 15. PERFORMANCE, ACCESSIBILITY AND QUALITY
+
+Ensure:
+- Strict TypeScript and no unexplained `any`.
+- Reusable components and domain services.
+- Efficient Firestore queries and indexes.
+- Pagination for large datasets.
+- Avoid unnecessary real-time listeners.
+- Unsubscribe from listeners when components unmount.
+- Avoid unnecessary re-renders.
+- Lazy-load heavy components where useful.
+- Optimize images and assets.
+- Provide useful metadata and page titles.
+- Follow WCAG accessibility principles where practical.
+- Use semantic HTML.
+- Support keyboard navigation and screen readers.
+- Use secure headers and safe rendering practices.
+- Never expose secrets or private keys.
+- Handle network failures and permission errors gracefully.
+- Do not use hardcoded sample data in production screens.
+
+---
+
+# 16. OUT OF SCOPE FOR INITIAL VERSION
+
+Do not implement these in the initial release:
+- Online payment gateway or UPI/card processing.
+- Biometric attendance.
+- Hostel management.
+- Library management.
+- Parent portal.
+- Transport management.
+- Placement management.
+- AI-based performance suggestions.
+
+Keep the architecture extensible so these can be added later. Fee records and offline payment entries are in scope; online payment processing is not.
+
+---
+
+# 17. CONFIGURATION AND ENVIRONMENT VARIABLES
+
+Create `.env.example` with placeholders and documentation for required public Firebase web configuration, for example:
+
+- `NEXT_PUBLIC_FIREBASE_API_KEY`
+- `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN`
+- `NEXT_PUBLIC_FIREBASE_PROJECT_ID`
+- `NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET`
+- `NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID`
+- `NEXT_PUBLIC_FIREBASE_APP_ID`
+
+Use only values intended to be public Firebase web configuration in client-side variables. These values do not replace Security Rules.
+
+Keep service account credentials and other private secrets exclusively in trusted server environments or managed secret configuration. Never commit `.env.local`, private keys or service account JSON files.
+
+Provide:
+- Development Firebase project setup.
+- Staging and production environment separation.
+- Authorized domain setup.
+- Email/password provider setup.
+- Firestore and Storage setup.
+- FCM web push/VAPID setup if used.
+- Service worker configuration.
+- Cloud Functions configuration.
+- App Check setup.
+- Deployment configuration.
+
+If a value is unavailable, leave a clearly named placeholder and explain how to obtain it. Never invent credentials.
+
+---
+
+# 18. DEVELOPMENT WORKFLOW
+
+Follow these phases in order. Work in the existing project directory and inspect it before changing files.
+
+## PHASE 1 – Requirement Analysis and Planning
+- Read this complete prompt.
+- Inspect the existing project directory.
+- Identify existing files and technologies.
+- Do not overwrite useful existing work.
+- List modules, roles and permissions.
+- Define architecture and database model.
+- Create an implementation checklist.
+
+## PHASE 2 – Web Project Setup
+- Initialize or adapt a Next.js App Router project with TypeScript.
+- Configure Tailwind CSS and shadcn/ui.
+- Configure linting and formatting.
+- Configure Firebase Web SDK.
+- Configure environment variables.
+- Set up Firebase Emulator Suite.
+- Create the folder structure.
+- Verify the project starts.
+
+## PHASE 3 – Design System and Shared Layout
+- Build theme tokens and light/dark mode.
+- Build responsive AppShell, sidebar and topbar.
+- Build common form, table, dialog and feedback components.
+- Verify keyboard and mobile responsiveness.
+
+## PHASE 4 – Authentication and Authorization
+- Implement login and password reset.
+- Implement session handling.
+- Load user profile and role.
+- Implement protected layouts and role-specific navigation.
+- Implement trusted account provisioning.
+- Write and test Firestore and Storage Security Rules before relying on real data.
+
+## PHASE 5 – Core Academic Data
+- Departments, courses, academic years, semesters, sections and subjects.
+- Student and teacher profiles.
+- Teacher assignments.
+- Timetable management.
+
+## PHASE 6 – Student and Teacher Workflows
+- Student dashboard and academic views.
+- Teacher dashboard and assigned classes.
+- Attendance marking and reports.
+- Assignments and submissions.
+- Notices and announcements.
+
+## PHASE 7 – Administrator Workflows
+- User management.
+- Academic configuration.
+- Timetable management.
+- Examination schedules and results.
+- Fee records.
+- Events.
+- Reports and audit logs.
+
+## PHASE 8 – Notifications
+- In-app notification history.
+- Browser push setup.
+- Device/browser token management.
+- Cloud Function triggers.
+- Targeting and duplicate prevention.
+- Test delivery and failure cases.
+
+## PHASE 9 – Testing and Hardening
+- Unit, integration, security and end-to-end tests.
+- Test all three roles.
+- Fix TypeScript, lint, build and runtime errors.
+- Verify responsive layouts.
+- Verify database rules and indexes.
+- Check for exposed secrets and unauthorized access.
+
+## PHASE 10 – Documentation and Deployment
+- Complete documentation.
+- Configure deployment.
+- Deploy Firebase rules, indexes and functions.
+- Deploy the web application to the selected compatible hosting platform.
+- Verify production configuration.
+- Provide a final setup and demonstration guide.
+
+After each major phase, run the relevant checks and fix errors before continuing.
+
+---
+
+# 19. IMPORTANT INSTRUCTIONS FOR THE AI CODING AGENT
+
+1. This project is a WEB APPLICATION. Use Next.js, React and TypeScript. Do not use React Native, Expo Router or mobile-app navigation.
+2. First inspect the existing project directory before making changes.
+3. Preserve useful existing files and avoid unnecessary overwrites.
+4. Do not generate the entire application in one giant file.
+5. Implement modular, maintainable and reusable code.
+6. Do not skip any required role or module.
+7. Every visible button, link, form, filter and menu item must perform its stated action.
+8. Do not create decorative controls that do nothing.
+9. Do not pretend Firebase is connected when it is not configured.
+10. Clearly explain missing credentials and external setup.
+11. Never expose Firebase Admin SDK credentials or private keys in browser code.
+12. Enforce permissions in Firestore Rules and trusted backend operations, not just in the UI.
+13. Do not use hardcoded sample values as permanent application data.
+14. Optional demo data must be clearly separated from production data.
+15. Run type checks, linting, tests and production builds after major implementation stages.
+16. Fix errors rather than hiding or suppressing them.
+17. Maintain `DEVELOPMENT.md` with completed work, pending work, known issues and test results.
+18. If a feature is blocked by missing credentials or external configuration, implement the safe structure and document the blocker.
+19. Do not stop after creating the UI. Continue through backend integration, security, testing and documentation.
+20. Make sensible implementation decisions without repeatedly asking unnecessary questions.
+21. Keep the web application responsive and usable on desktop, tablet and mobile browsers.
+22. Do not claim production readiness until the relevant security rules, tests and deployment checks have actually been completed.
+
+---
+
+# 20. FINAL EXPECTED DELIVERABLES
+
+Deliver:
+
+1. Complete responsive College Management Web Application.
+2. Student portal and all student modules.
+3. Teacher portal and all teacher modules.
+4. Administrator portal and all administrator modules.
+5. Firebase Authentication integration.
+6. Firestore database integration.
+7. Secure role-based access control.
+8. Firestore and Storage Security Rules.
+9. Attendance calculation, shortage alerts and audit history.
+10. Timetable management.
+11. Examination schedule management.
+12. Results management.
+13. Notice and announcement management.
+14. Assignment management and submission tracking.
+15. Fee record management.
+16. Event management.
+17. In-app notifications and browser push integration where configured.
+18. Search, filters, pagination and reports.
+19. Firebase Cloud Functions for trusted operations.
+20. Firestore indexes.
+21. Automated tests and security-rule tests.
+22. `.env.example`.
+23. `README.md`.
+24. `DEVELOPMENT.md`.
+25. `ARCHITECTURE.md`.
+26. `DATABASE_SCHEMA.md`.
+27. `FIREBASE_SETUP.md`.
+28. `SECURITY.md`.
+29. `TESTING.md`.
+30. `DEPLOYMENT.md`.
+31. Instructions to run locally.
+32. Instructions to configure Firebase.
+33. Instructions to deploy the website.
+34. A final checklist showing implemented, tested, blocked and pending features.
+
+---
+
+# FINAL GOAL
+
+Build a complete, secure, modern, responsive and scalable **College Management Web Application** that connects students, teachers and administrators through one centralized website.
+
+Prioritize:
+- Correct functionality.
+- Secure data access.
+- Accurate attendance calculations.
+- Reliable database operations.
+- Clear and professional UI/UX.
+- Maintainable architecture.
+- Testing and documentation.
+
+Start by inspecting the existing project directory and preparing the implementation plan. Then implement the website phase by phase. Do not stop at planning, mockups or UI generation. Build and verify the actual working web application.
