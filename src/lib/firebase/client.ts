@@ -119,3 +119,4 @@ export function getFirebaseServices(): {
 }
 
 export { firebaseConfig };
+
