@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, Plus } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -37,7 +35,7 @@ export function TeacherAssignmentsView() {
         ]}
         actions={
           <Button asChild size="sm">
-            <Link href="/teacher/assignments/new">
+            <Link to="/teacher/assignments/new">
               <Plus className="h-4 w-4" />
               Create Assignment
             </Link>
@@ -51,7 +49,7 @@ export function TeacherAssignmentsView() {
           description="Create your first assignment for an assigned section."
           action={
             <Button asChild size="sm">
-              <Link href="/teacher/assignments/new">Create Assignment</Link>
+              <Link to="/teacher/assignments/new">Create Assignment</Link>
             </Button>
           }
         />
@@ -73,7 +71,7 @@ export function TeacherAssignmentsView() {
                 </CardHeader>
                 <CardContent>
                   <Button asChild variant="outline" size="sm" className="w-full">
-                    <Link href={`/teacher/assignments/${asg.assignmentId}`}>
+                    <Link to={`/teacher/assignments/${asg.assignmentId}`}>
                       Review Submissions
                       <ArrowRight className="h-4 w-4" />
                     </Link>
