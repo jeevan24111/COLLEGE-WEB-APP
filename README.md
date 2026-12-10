@@ -55,3 +55,4 @@ College Web App replaces scattered paper registers, physical notice boards, and 
 - [TESTING.md](./TESTING.md) — Running Vitest, Rules Unit Tests, and Playwright E2E tests
 - [DEPLOYMENT.md](./DEPLOYMENT.md) — Deploying Rules, Indexes, Cloud Functions, and Next.js hosting
 - [DEVELOPMENT.md](./DEVELOPMENT.md) — Implementation status, checklist, and verification logs
+
