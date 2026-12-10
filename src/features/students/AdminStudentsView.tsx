@@ -12,6 +12,7 @@ import { DataTable } from "@/components/tables/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/select";
+import { AdminBulkStudentImportDialog } from "@/features/students/AdminBulkStudentImportDialog";
 
 export function AdminStudentsView() {
   const [deptFilter, setDeptFilter] = useState("all");
@@ -79,6 +80,7 @@ export function AdminStudentsView() {
         ]}
         actions={
           <>
+            <AdminBulkStudentImportDialog existingStudents={students} />
             <Button variant="outline" size="sm" onClick={exportCsv}>
               <Download className="h-4 w-4" />
               Export CSV
