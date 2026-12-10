@@ -1357,3 +1357,4 @@ Prioritize:
 - Testing and documentation.
 
 Start by inspecting the existing project directory and preparing the implementation plan. Then implement the website phase by phase. Do not stop at planning, mockups or UI generation. Build and verify the actual working web application.
+
