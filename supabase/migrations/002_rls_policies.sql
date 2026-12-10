@@ -1,9 +1,9 @@
 -- =============================================================================
 -- 002_rls_policies.sql — PostgreSQL Row Level Security Policies
 -- Enforces strict multi-role isolation (student, teacher, admin) at database level
+-- Uses (select auth.uid()) and explicit TO authenticated / TO anon, authenticated clauses
 -- =============================================================================
 
--- Security helper functions (STABLE, SECURITY DEFINER to inspect auth.uid() safely)
 CREATE OR REPLACE FUNCTION public.is_active_user()
 RETURNS BOOLEAN
 LANGUAGE sql
@@ -13,7 +13,7 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.users u
-    WHERE u.uid = auth.uid() AND u.is_active = TRUE
+    WHERE u.uid = (select auth.uid()) AND u.is_active = TRUE
   );
 $$;
 
@@ -25,7 +25,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   SELECT u.role FROM public.users u
-  WHERE u.uid = auth.uid() AND u.is_active = TRUE
+  WHERE u.uid = (select auth.uid()) AND u.is_active = TRUE
   LIMIT 1;
 $$;
 
@@ -58,7 +58,7 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.teacher_assignments ta
-    WHERE ta.teacher_uid = auth.uid()
+    WHERE ta.teacher_uid = (select auth.uid())
       AND ta.section_id = sec_id
       AND ta.status = 'active'
   );
@@ -73,7 +73,7 @@ SET search_path = public
 AS $$
   SELECT EXISTS (
     SELECT 1 FROM public.teacher_assignments ta
-    WHERE ta.teacher_uid = auth.uid()
+    WHERE ta.teacher_uid = (select auth.uid())
       AND ta.section_id = sec_id
       AND ta.subject_id = sub_id
       AND ta.status = 'active'
@@ -107,183 +107,223 @@ ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.notifications ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.audit_logs ENABLE ROW LEVEL SECURITY;
 
--- Institutional Settings & Academic Master Data (Readable by authenticated/public login header; writable by admin)
-CREATE POLICY "settings_read" ON public.college_settings FOR SELECT USING (TRUE);
-CREATE POLICY "settings_admin_write" ON public.college_settings FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+-- Institutional Settings & Academic Master Data
+CREATE POLICY "settings_read" ON public.college_settings
+  FOR SELECT TO anon, authenticated USING (TRUE);
+CREATE POLICY "settings_admin_write" ON public.college_settings
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "departments_read" ON public.departments FOR SELECT USING (public.is_active_user());
-CREATE POLICY "departments_admin_write" ON public.departments FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "departments_read" ON public.departments
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "departments_admin_write" ON public.departments
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "courses_read" ON public.courses FOR SELECT USING (public.is_active_user());
-CREATE POLICY "courses_admin_write" ON public.courses FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "courses_read" ON public.courses
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "courses_admin_write" ON public.courses
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "academic_years_read" ON public.academic_years FOR SELECT USING (public.is_active_user());
-CREATE POLICY "academic_years_admin_write" ON public.academic_years FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "academic_years_read" ON public.academic_years
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "academic_years_admin_write" ON public.academic_years
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "semesters_read" ON public.semesters FOR SELECT USING (public.is_active_user());
-CREATE POLICY "semesters_admin_write" ON public.semesters FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "semesters_read" ON public.semesters
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "semesters_admin_write" ON public.semesters
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "sections_read" ON public.sections FOR SELECT USING (public.is_active_user());
-CREATE POLICY "sections_admin_write" ON public.sections FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "sections_read" ON public.sections
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "sections_admin_write" ON public.sections
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
-CREATE POLICY "subjects_read" ON public.subjects FOR SELECT USING (public.is_active_user());
-CREATE POLICY "subjects_admin_write" ON public.subjects FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+CREATE POLICY "subjects_read" ON public.subjects
+  FOR SELECT TO authenticated USING (public.is_active_user());
+CREATE POLICY "subjects_admin_write" ON public.subjects
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
--- Users (self can read & update safe profile fields; admin manages via Edge Functions / RLS)
+-- Users (self can read & update safe profile fields without escalating role/is_active)
 CREATE POLICY "users_read_self_or_admin" ON public.users
-  FOR SELECT USING (auth.uid() = uid OR public.is_admin());
+  FOR SELECT TO authenticated USING ((select auth.uid()) = uid OR public.is_admin());
 CREATE POLICY "users_update_self" ON public.users
-  FOR UPDATE USING (auth.uid() = uid AND public.is_active_user())
+  FOR UPDATE TO authenticated
+  USING ((select auth.uid()) = uid AND public.is_active_user())
   WITH CHECK (
-    auth.uid() = uid
-    AND role = (SELECT u.role FROM public.users u WHERE u.uid = auth.uid())
-    AND is_active = (SELECT u.is_active FROM public.users u WHERE u.uid = auth.uid())
+    (select auth.uid()) = uid
+    AND role = (SELECT u.role FROM public.users u WHERE u.uid = (select auth.uid()))
+    AND is_active = (SELECT u.is_active FROM public.users u WHERE u.uid = (select auth.uid()))
   );
 CREATE POLICY "users_admin_all" ON public.users
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- Students & Teachers
 CREATE POLICY "students_read" ON public.students
-  FOR SELECT USING (
-    auth.uid() = uid
+  FOR SELECT TO authenticated
+  USING (
+    (select auth.uid()) = uid
     OR public.is_admin()
     OR (public.is_teacher() AND public.teacher_assigned_section(section_id))
   );
 CREATE POLICY "students_admin_write" ON public.students
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 CREATE POLICY "teachers_read" ON public.teachers
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "teachers_admin_write" ON public.teachers
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 CREATE POLICY "teacher_assignments_read" ON public.teacher_assignments
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "teacher_assignments_admin_write" ON public.teacher_assignments
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- Timetables
 CREATE POLICY "timetables_read" ON public.timetables
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "timetables_admin_write" ON public.timetables
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- Class Sessions, Attendance & Summaries (mutations performed through SECURITY DEFINER RPCs)
 CREATE POLICY "class_sessions_read" ON public.class_sessions
-  FOR SELECT USING (
+  FOR SELECT TO authenticated
+  USING (
     public.is_admin()
-    OR (public.is_teacher() AND teacher_uid = auth.uid())
+    OR (public.is_teacher() AND teacher_uid = (select auth.uid()))
     OR public.teacher_assigned_section(section_id)
   );
 
 CREATE POLICY "attendance_read" ON public.attendance
-  FOR SELECT USING (
-    student_uid = auth.uid()
+  FOR SELECT TO authenticated
+  USING (
+    student_uid = (select auth.uid())
     OR public.is_admin()
     OR (public.is_teacher() AND public.teacher_assigned_class(section_id, subject_id))
   );
 
 CREATE POLICY "attendance_summaries_read" ON public.attendance_summaries
-  FOR SELECT USING (
-    student_uid = auth.uid()
+  FOR SELECT TO authenticated
+  USING (
+    student_uid = (select auth.uid())
     OR public.is_admin()
     OR (public.is_teacher() AND public.teacher_assigned_class(section_id, subject_id))
   );
 
 -- Examinations & Results
 CREATE POLICY "examinations_read" ON public.examinations
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "examinations_admin_write" ON public.examinations
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 CREATE POLICY "results_read" ON public.results
-  FOR SELECT USING (
+  FOR SELECT TO authenticated
+  USING (
     public.is_admin()
-    OR (student_uid = auth.uid() AND is_published = TRUE)
+    OR (student_uid = (select auth.uid()) AND is_published = TRUE)
   );
 CREATE POLICY "results_admin_write" ON public.results
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- Notices & Events
 CREATE POLICY "notices_read" ON public.notices
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "notices_teacher_or_admin_insert" ON public.notices
-  FOR INSERT WITH CHECK (
-    public.is_admin() OR (public.is_teacher() AND posted_by = auth.uid())
+  FOR INSERT TO authenticated
+  WITH CHECK (
+    public.is_admin() OR (public.is_teacher() AND posted_by = (select auth.uid()))
   );
 CREATE POLICY "notices_owner_or_admin_update" ON public.notices
-  FOR UPDATE USING (
-    public.is_admin() OR (public.is_teacher() AND posted_by = auth.uid())
-  );
+  FOR UPDATE TO authenticated
+  USING (public.is_admin() OR (public.is_teacher() AND posted_by = (select auth.uid())))
+  WITH CHECK (public.is_admin() OR (public.is_teacher() AND posted_by = (select auth.uid())));
 
 CREATE POLICY "events_read" ON public.events
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "events_admin_write" ON public.events
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 -- Assignments & Submissions
 CREATE POLICY "assignments_read" ON public.assignments
-  FOR SELECT USING (public.is_active_user());
+  FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "assignments_teacher_insert" ON public.assignments
-  FOR INSERT WITH CHECK (
+  FOR INSERT TO authenticated
+  WITH CHECK (
     public.is_admin()
     OR (
       public.is_teacher()
-      AND teacher_uid = auth.uid()
+      AND teacher_uid = (select auth.uid())
       AND public.teacher_assigned_class(section_id, subject_id)
     )
   );
 CREATE POLICY "assignments_teacher_update" ON public.assignments
-  FOR UPDATE USING (public.is_admin() OR teacher_uid = auth.uid());
+  FOR UPDATE TO authenticated
+  USING (public.is_admin() OR teacher_uid = (select auth.uid()))
+  WITH CHECK (public.is_admin() OR teacher_uid = (select auth.uid()));
 
 CREATE POLICY "submissions_read" ON public.assignment_submissions
-  FOR SELECT USING (
-    student_uid = auth.uid()
+  FOR SELECT TO authenticated
+  USING (
+    student_uid = (select auth.uid())
     OR public.is_admin()
     OR EXISTS (
       SELECT 1 FROM public.assignments a
       WHERE a.assignment_id = assignment_submissions.assignment_id
-        AND a.teacher_uid = auth.uid()
+        AND a.teacher_uid = (select auth.uid())
     )
   );
 CREATE POLICY "submissions_student_upsert" ON public.assignment_submissions
-  FOR INSERT WITH CHECK (student_uid = auth.uid() AND public.is_active_user());
+  FOR INSERT TO authenticated
+  WITH CHECK (student_uid = (select auth.uid()) AND public.is_active_user());
 CREATE POLICY "submissions_student_or_teacher_update" ON public.assignment_submissions
-  FOR UPDATE USING (
-    student_uid = auth.uid()
+  FOR UPDATE TO authenticated
+  USING (
+    student_uid = (select auth.uid())
     OR public.is_admin()
     OR EXISTS (
       SELECT 1 FROM public.assignments a
       WHERE a.assignment_id = assignment_submissions.assignment_id
-        AND a.teacher_uid = auth.uid()
+        AND a.teacher_uid = (select auth.uid())
+    )
+  )
+  WITH CHECK (
+    student_uid = (select auth.uid())
+    OR public.is_admin()
+    OR EXISTS (
+      SELECT 1 FROM public.assignments a
+      WHERE a.assignment_id = assignment_submissions.assignment_id
+        AND a.teacher_uid = (select auth.uid())
     )
   );
 
 -- Fees & Transactions (students read own; admins write)
 CREATE POLICY "fees_read" ON public.fees
-  FOR SELECT USING (student_uid = auth.uid() OR public.is_admin());
+  FOR SELECT TO authenticated USING (student_uid = (select auth.uid()) OR public.is_admin());
 CREATE POLICY "fees_admin_write" ON public.fees
-  FOR ALL USING (public.is_admin()) WITH CHECK (public.is_admin());
+  FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
 
 CREATE POLICY "fee_transactions_read" ON public.fee_transactions
-  FOR SELECT USING (student_uid = auth.uid() OR public.is_admin());
+  FOR SELECT TO authenticated USING (student_uid = (select auth.uid()) OR public.is_admin());
 
 -- Notifications & Audit Logs
 CREATE POLICY "notifications_read_own" ON public.notifications
-  FOR SELECT USING (recipient_uid = auth.uid());
+  FOR SELECT TO authenticated USING (recipient_uid = (select auth.uid()));
 CREATE POLICY "notifications_update_own" ON public.notifications
-  FOR UPDATE USING (recipient_uid = auth.uid())
-  WITH CHECK (recipient_uid = auth.uid());
+  FOR UPDATE TO authenticated
+  USING (recipient_uid = (select auth.uid()))
+  WITH CHECK (recipient_uid = (select auth.uid()));
 
 CREATE POLICY "audit_logs_admin_read" ON public.audit_logs
-  FOR SELECT USING (public.is_admin());
+  FOR SELECT TO authenticated USING (public.is_admin());
 
--- Storage Bucket Policies for `college-attachments`
+-- Storage Bucket Policies for `college-attachments` (INSERT + SELECT + UPDATE required for upsert)
 CREATE POLICY "attachments_authenticated_read" ON storage.objects
-  FOR SELECT USING (bucket_id = 'college-attachments' AND public.is_active_user());
+  FOR SELECT TO authenticated USING (bucket_id = 'college-attachments' AND public.is_active_user());
 CREATE POLICY "attachments_authenticated_insert" ON storage.objects
-  FOR INSERT WITH CHECK (bucket_id = 'college-attachments' AND public.is_active_user());
+  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'college-attachments' AND public.is_active_user());
+CREATE POLICY "attachments_authenticated_update" ON storage.objects
+  FOR UPDATE TO authenticated
+  USING (bucket_id = 'college-attachments' AND (owner = (select auth.uid()) OR public.is_admin()))
+  WITH CHECK (bucket_id = 'college-attachments' AND (owner = (select auth.uid()) OR public.is_admin()));
 CREATE POLICY "attachments_owner_or_admin_delete" ON storage.objects
-  FOR DELETE USING (
-    bucket_id = 'college-attachments' AND (owner = auth.uid() OR public.is_admin())
-  );
+  FOR DELETE TO authenticated
+  USING (bucket_id = 'college-attachments' AND (owner = (select auth.uid()) OR public.is_admin()));
