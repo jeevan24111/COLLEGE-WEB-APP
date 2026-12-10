@@ -54,7 +54,7 @@ describe("Supabase PostgreSQL schema, RLS, and transactional RPC integrity", () 
 
   it("prevents non-admin users from escalating their own role or active flag", () => {
     expect(rlsSql).toContain("CREATE POLICY \"users_update_self\"");
-    expect(rlsSql).toContain("role = (SELECT u.role FROM public.users u WHERE u.uid = (select auth.uid()))");
-    expect(rlsSql).toContain("is_active = (SELECT u.is_active FROM public.users u WHERE u.uid = (select auth.uid()))");
+    expect(rlsSql).toContain("AND role = public.current_user_role()");
+    expect(rlsSql).toContain("AND is_active = public.is_active_user()");
   });
 });
