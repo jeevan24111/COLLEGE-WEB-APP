@@ -26,3 +26,4 @@ export function downloadCsvFile(filename: string, csvContent: string): void {
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
 }
+
