@@ -21,37 +21,36 @@ export const DEFAULT_COLLEGE_SETTINGS: CollegeSettings = {
   updatedAt: "2026-08-01T09:00:00.000Z",
 };
 
-export interface FirebaseConfigStatus {
+export interface SupabaseConfigStatus {
   isConfigured: boolean;
-  useEmulators: boolean;
   isDemoModeEnabled: boolean;
+  url: string;
+  anonKey: string;
   missingKeys: string[];
 }
 
-export function getFirebaseConfigStatus(): FirebaseConfigStatus {
+export function getSupabaseConfigStatus(): SupabaseConfigStatus {
+  const env = (import.meta.env ?? {}) as Record<string, string | undefined>;
+  const url = env.VITE_SUPABASE_URL ?? "";
+  const anonKey = env.VITE_SUPABASE_ANON_KEY ?? "";
+
   const required = {
-    NEXT_PUBLIC_FIREBASE_API_KEY: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
-    NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
-    NEXT_PUBLIC_FIREBASE_PROJECT_ID: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
-    NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
-    NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
-    NEXT_PUBLIC_FIREBASE_APP_ID: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
+    VITE_SUPABASE_URL: url,
+    VITE_SUPABASE_ANON_KEY: anonKey,
   };
 
   const missingKeys = Object.entries(required)
-    .filter(([, val]) => !val || val.startsWith("your-"))
+    .filter(([, val]) => !val || val.startsWith("your-") || val.includes("your-project-ref"))
     .map(([key]) => key);
 
-  const useEmulators = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATORS === "true";
   const isDemoModeEnabled =
-    process.env.NEXT_PUBLIC_ENABLE_DEMO_MODE === "true" ||
-    (missingKeys.length > 0 && !useEmulators);
+    env.VITE_ENABLE_DEMO_MODE === "true" || missingKeys.length > 0;
 
   return {
     isConfigured: missingKeys.length === 0,
-    useEmulators,
     isDemoModeEnabled,
+    url,
+    anonKey,
     missingKeys,
   };
 }
-
