@@ -1,7 +1,5 @@
-"use client";
-
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
-import { useRouter, usePathname } from "next/navigation";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { CollegeSettings, UserProfile, UserRole } from "@/types/domain";
 import { DEFAULT_COLLEGE_SETTINGS } from "@/config/college";
 import {
@@ -40,7 +38,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     loadSettings().catch(() => {});
-    const unsubscribe = subscribeAuthUser((_fbUser, profile) => {
+    const unsubscribe = subscribeAuthUser((_authUser, profile) => {
       setUser(profile);
       setIsLoading(false);
     });
@@ -98,23 +96,23 @@ export function RoleGuard({
   children: React.ReactNode;
 }) {
   const { user, isLoading } = useAuth();
-  const router = useRouter();
-  const pathname = usePathname();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     if (isLoading) return;
     if (!user) {
-      router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      navigate(`/login?next=${encodeURIComponent(pathname)}`, { replace: true });
       return;
     }
     if (!user.isActive) {
-      router.replace("/account-disabled");
+      navigate("/account-disabled", { replace: true });
       return;
     }
     if (!allowedRoles.includes(user.role) || !canAccessRoutePrefix(user.role, pathname)) {
-      router.replace("/unauthorized");
+      navigate("/unauthorized", { replace: true });
     }
-  }, [user, isLoading, allowedRoles, pathname, router]);
+  }, [user, isLoading, allowedRoles, pathname, navigate]);
 
   if (isLoading) {
     return (
@@ -135,4 +133,3 @@ export function RoleGuard({
 }
 
 export { getDefaultDashboardRoute };
-
