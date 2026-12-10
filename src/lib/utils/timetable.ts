@@ -100,3 +100,4 @@ export function isCurrentTimeInRange(startTime: string, endTime: string, now = n
   const currentMins = now.getHours() * 60 + now.getMinutes();
   return currentMins >= toMinutes(startTime) && currentMins <= toMinutes(endTime);
 }
+
