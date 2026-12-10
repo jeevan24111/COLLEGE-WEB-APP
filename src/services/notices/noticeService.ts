@@ -1,18 +1,26 @@
-import { collection, doc, getDocs, orderBy, query, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso, randomId, readCollectionAll } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  isUsingDemoAdapter,
+  mapRowToDomain,
+  nowIso,
+  randomId,
+  readTableAll,
+  upsertTableRow,
+} from "@/services/shared/helpers";
 import type { AttachmentRef, CollegeEvent, Notice, UserProfile } from "@/types/domain";
 
 export async function getNotices(): Promise<Notice[]> {
   if (isUsingDemoAdapter()) {
     return [...getDemoState().notices].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
-  const services = getFirebaseServices()!;
-  const snap = await getDocs(
-    query(collection(services.db, "notices"), orderBy("publishedAt", "desc"))
-  );
-  return snap.docs.map((d) => d.data() as Notice);
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase
+    .from("notices")
+    .select("*")
+    .order("published_at", { ascending: false });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<Notice>(row as Record<string, unknown>));
 }
 
 export async function createNotice(
@@ -78,9 +86,11 @@ export async function createNotice(
     return record;
   }
 
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "notices", noticeId), record);
-  return record;
+  return upsertTableRow<Notice>(
+    "notices",
+    record as unknown as Record<string, unknown>,
+    "notice_id"
+  );
 }
 
 export async function archiveNotice(noticeId: string): Promise<void> {
@@ -93,16 +103,17 @@ export async function archiveNotice(noticeId: string): Promise<void> {
     });
     return;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "notices", noticeId), {
-    status: "archived",
-    updatedAt: serverTimestamp(),
-  });
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("notices")
+    .update({ status: "archived", updated_at: nowIso() })
+    .eq("notice_id", noticeId);
+  if (error) throw new Error(error.message);
 }
 
 export async function getEvents(): Promise<CollegeEvent[]> {
   if (isUsingDemoAdapter()) return getDemoState().events;
-  return readCollectionAll<CollegeEvent>("events");
+  return readTableAll<CollegeEvent>("events");
 }
 
 export async function createEvent(
@@ -138,7 +149,9 @@ export async function createEvent(
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "events", eventId), record);
-  return record;
+  return upsertTableRow<CollegeEvent>(
+    "events",
+    record as unknown as Record<string, unknown>,
+    "event_id"
+  );
 }
