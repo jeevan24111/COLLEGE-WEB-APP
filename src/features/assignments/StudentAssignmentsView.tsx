@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, ClipboardList } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -90,7 +88,7 @@ export function StudentAssignmentsView() {
                     </p>
                   ) : null}
                   <Button asChild size="sm" variant="outline" className="w-full">
-                    <Link href={`/student/assignments/${asg.assignmentId}`}>
+                    <Link to={`/student/assignments/${asg.assignmentId}`}>
                       {sub ? "View Submission & Feedback" : "Open & Submit"}
                       <ArrowRight className="h-4 w-4" />
                     </Link>
