@@ -237,6 +237,8 @@ CREATE POLICY "notices_owner_or_admin_update" ON public.notices
   USING (public.is_admin() OR (public.is_teacher() AND posted_by = (select auth.uid())))
   WITH CHECK (public.is_admin() OR (public.is_teacher() AND posted_by = (select auth.uid())));
 
+CREATE POLICY "events_public_college_read" ON public.events
+  FOR SELECT TO anon USING (status = 'published' AND target_type = 'college');
 CREATE POLICY "events_read" ON public.events
   FOR SELECT TO authenticated USING (public.is_active_user());
 CREATE POLICY "events_admin_write" ON public.events
