@@ -40,3 +40,4 @@ NEXT_PUBLIC_ENABLE_DEMO_MODE=false
 
 ## 5. Provisioning the First Production Administrator
 Because public admin signup is intentionally blocked, provision the first production admin using a one-time trusted Admin SDK script in a secure operator shell (creating the Auth user, setting `{ role: "admin" }` custom claims, and creating `users/{uid}` with `isActive: true`). Subsequent accounts can be created inside `/admin/users`.
+
