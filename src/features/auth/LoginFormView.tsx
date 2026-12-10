@@ -1,8 +1,5 @@
-"use client";
-
 import { useState, useEffect, type KeyboardEvent } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -139,7 +136,7 @@ const ROLE_SHOWCASE: Record<UserRole, RoleShowcaseItem> = {
 };
 
 export function LoginFormView() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { user, collegeSettings, isDemoMode, signIn } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
@@ -168,20 +165,20 @@ export function LoginFormView() {
 
   useEffect(() => {
     if (user && user.isActive) {
-      router.replace(getDefaultDashboardRoute(user.role));
+      navigate(getDefaultDashboardRoute(user.role), { replace: true });
     }
-  }, [user, router]);
+  }, [user, navigate]);
 
   const onSubmit = async (values: LoginValues) => {
     setServerError(null);
     try {
       const profile = await signIn(values.email, values.password);
       toast.success(`Welcome back, ${profile.displayName}`);
-      router.replace(getDefaultDashboardRoute(profile.role));
+      navigate(getDefaultDashboardRoute(profile.role), { replace: true });
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Unable to sign in.";
       if (msg === "ACCOUNT_DISABLED") {
-        router.replace("/account-disabled");
+        navigate("/account-disabled", { replace: true });
         return;
       }
       setServerError(msg);
@@ -280,7 +277,7 @@ export function LoginFormView() {
                 isDemoMode ? "bg-amber-500" : "bg-emerald-500"
               )}
             />
-            {isDemoMode ? "Local Preview Mode" : "Firebase Auth Connected"}
+            {isDemoMode ? "Local Preview Mode" : "Supabase Auth Connected"}
           </span>
           <ThemeToggle />
         </div>
@@ -506,7 +503,7 @@ export function LoginFormView() {
                         ) : null}
                       </div>
                       <Link
-                        href="/forgot-password"
+                        to="/forgot-password"
                         className="text-xs font-medium text-primary transition-colors hover:underline"
                       >
                         Forgot password?
