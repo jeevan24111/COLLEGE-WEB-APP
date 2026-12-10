@@ -3,7 +3,6 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { useQuery } from "@tanstack/react-query";
 import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   GraduationCap,
@@ -36,12 +35,11 @@ import { toast } from "sonner";
 import { loginSchema } from "@/lib/validation/schemas";
 import { useAuth, getDefaultDashboardRoute } from "@/features/auth/AuthContext";
 import { DEMO_ACCOUNTS } from "@/lib/demo/demoData";
-import { getPublicCollegeEvents } from "@/services/notices/noticeService";
+import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
 import {
   FESTIVAL_THEMES,
-  detectFestivalTheme,
   type FestivalThemeId,
-} from "@/features/auth/festivalThemes";
+} from "@/lib/utils/festivalThemes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +47,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { cn } from "@/lib/utils/cn";
-import type { CollegeEvent, UserRole } from "@/types/domain";
+import type { UserRole } from "@/types/domain";
 
 type LoginValues = z.infer<typeof loginSchema>;
 
@@ -150,6 +148,7 @@ const QUICK_FESTIVAL_PREVIEW_IDS: FestivalThemeId[] = [
   "sankranti",
   "diwali-dasara",
   "spring-ugadi",
+  "tech-fest",
   "academic",
 ];
 
@@ -184,17 +183,17 @@ export function LoginFormView() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [greeting, setGreeting] = useState<string>("Welcome");
-  const [festivalId, setFestivalId] = useState<FestivalThemeId>(() => detectFestivalTheme().id);
   const [activeEventIdx, setActiveEventIdx] = useState(0);
   const [pauseCarousel, setPauseCarousel] = useState(false);
 
-  const { data: collegeEvents = [] } = useQuery<CollegeEvent[]>({
-    queryKey: ["publicCollegeEvents"],
-    queryFn: getPublicCollegeEvents,
-    staleTime: 60 * 1000,
-  });
-
-  const festival = FESTIVAL_THEMES[festivalId];
+  const {
+    theme: festival,
+    events: collegeEvents,
+    festivalEffectsEnabled,
+    toggleFestivalEffects,
+    setFestivalThemeOverride,
+  } = useSeasonalTheme();
+  const festivalId = festival.id;
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -355,6 +354,21 @@ export function LoginFormView() {
             />
             {isDemoMode ? "Local Preview Mode" : "Supabase Auth Connected"}
           </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={toggleFestivalEffects}
+            aria-label={festivalEffectsEnabled ? "Pause seasonal animations" : "Enable seasonal animations"}
+            title={festivalEffectsEnabled ? "Pause seasonal animations" : "Enable seasonal animations"}
+          >
+            <Sparkles
+              className={cn(
+                "h-4 w-4 transition-colors",
+                festivalEffectsEnabled ? "text-primary" : "text-muted-foreground opacity-50"
+              )}
+            />
+          </Button>
           <ThemeToggle />
         </div>
       </header>
@@ -396,7 +410,7 @@ export function LoginFormView() {
                       <button
                         key={id}
                         type="button"
-                        onClick={() => setFestivalId(id)}
+                        onClick={() => setFestivalThemeOverride(id)}
                         title={item.seasonTitle}
                         className={cn(
                           "rounded-full px-2 py-0.5 text-[11px] font-medium transition-all",
