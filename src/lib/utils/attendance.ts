@@ -144,3 +144,4 @@ export function calculateOverallAttendance(
   );
   return calculateAttendanceStats(totals.attended, totals.total, threshold);
 }
+
