@@ -150,7 +150,7 @@ export function AdminUsersView() {
               <DialogHeader>
                 <DialogTitle>Provision New Institutional Account</DialogTitle>
                 <DialogDescription>
-                  Creates the Firebase Authentication identity, assigns trusted role claims, and links academic profile.
+                  Creates the Supabase Authentication identity, assigns trusted role claims, and links academic profile.
                 </DialogDescription>
               </DialogHeader>
               <form onSubmit={form.handleSubmit(onCreateUser)} className="space-y-3">
