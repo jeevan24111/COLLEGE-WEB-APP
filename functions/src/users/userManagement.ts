@@ -169,3 +169,4 @@ export const updateUserStatusOrRole = onCall(async (request) => {
 
   return { uid: targetUid, updated: true };
 });
+
