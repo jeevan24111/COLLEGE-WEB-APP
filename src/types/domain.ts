@@ -423,3 +423,4 @@ export interface CollegeSettings {
   updatedAt: TimestampLike;
   updatedBy?: string;
 }
+
