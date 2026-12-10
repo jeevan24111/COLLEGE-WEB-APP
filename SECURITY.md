@@ -16,3 +16,4 @@
 6. **Push Notification Privacy**:
    - FCM push payloads contain only non-sensitive titles, summaries, and internal routes (no USN, marks, or financial details).
    - Web Push requires HTTPS (or `localhost` in dev) and user permission; users who decline are never repeatedly prompted.
+
