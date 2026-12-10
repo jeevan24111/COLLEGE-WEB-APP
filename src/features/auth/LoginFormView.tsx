@@ -1,5 +1,5 @@
 import { useState, useEffect, type KeyboardEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -173,12 +173,20 @@ function formatEventDate(startIso: string): string {
   }
 }
 
+function isValidRole(value: string | null): value is UserRole {
+  return value === "student" || value === "teacher" || value === "admin";
+}
+
 export function LoginFormView() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user, collegeSettings, isDemoMode, signIn } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [activeRole, setActiveRole] = useState<UserRole>("student");
+  const queryRole = searchParams.get("role");
+  const [activeRole, setActiveRole] = useState<UserRole>(
+    isValidRole(queryRole) ? queryRole : "student"
+  );
   const [selectedDemoUid, setSelectedDemoUid] = useState<string | null>(null);
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -219,6 +227,12 @@ export function LoginFormView() {
     }, 5500);
     return () => window.clearInterval(timer);
   }, [collegeEvents.length, pauseCarousel]);
+
+  useEffect(() => {
+    if (isValidRole(queryRole)) {
+      setActiveRole(queryRole);
+    }
+  }, [queryRole]);
 
   useEffect(() => {
     if (user && user.isActive) {
@@ -329,6 +343,12 @@ export function LoginFormView() {
         </div>
 
         <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link to="/">
+              <ChevronLeft className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Campus Home</span>
+            </Link>
+          </Button>
           <span
             className={cn(
               "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium md:inline-flex",
