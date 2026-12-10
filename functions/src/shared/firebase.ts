@@ -80,3 +80,4 @@ export async function writeAuditLog(params: {
     createdAt: admin.firestore.FieldValue.serverTimestamp(),
   });
 }
+
