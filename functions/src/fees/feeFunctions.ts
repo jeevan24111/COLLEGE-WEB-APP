@@ -105,3 +105,4 @@ export const recordOfflineFeePayment = onCall(async (request) => {
 
   return { transactionId: txDocRef.id, ...afterSummary };
 });
+
