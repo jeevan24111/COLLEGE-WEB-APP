@@ -8,6 +8,7 @@
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS TRIGGER
 LANGUAGE plpgsql
+SET search_path = public
 AS $$
 BEGIN
   NEW.updated_at = NOW();
@@ -530,3 +531,13 @@ DROP TRIGGER IF EXISTS trg_notify_event ON public.events;
 CREATE TRIGGER trg_notify_event
 AFTER INSERT ON public.events
 FOR EACH ROW EXECUTE FUNCTION public.notify_on_event_insert();
+
+-- Restrict SECURITY DEFINER RPC execution strictly to authenticated callers
+REVOKE ALL ON FUNCTION public.submit_attendance_session(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.submit_attendance_session(TEXT, TEXT, TEXT, TEXT, TEXT, TEXT, JSONB) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.correct_attendance_record(TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.correct_attendance_record(TEXT, TEXT, TEXT) TO authenticated;
+
+REVOKE ALL ON FUNCTION public.record_offline_fee_payment(TEXT, NUMERIC, TEXT, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.record_offline_fee_payment(TEXT, NUMERIC, TEXT, TEXT, TEXT) TO authenticated;
