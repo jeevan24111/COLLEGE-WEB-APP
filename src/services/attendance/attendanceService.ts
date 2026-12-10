@@ -1,8 +1,6 @@
-import { collection, getDocs, orderBy, query, where } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso, randomId } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { isUsingDemoAdapter, mapRowToDomain, nowIso, randomId } from "@/services/shared/helpers";
 import type {
   AttendanceRecord,
   AttendanceSummary,
@@ -22,16 +20,21 @@ export async function getAttendanceSummaries(filter?: {
     if (filter?.subjectId) list = list.filter((a) => a.subjectId === filter.subjectId);
     return list;
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.studentUid) constraints.push(where("studentUid", "==", filter.studentUid));
-  if (filter?.sectionId) constraints.push(where("sectionId", "==", filter.sectionId));
-  if (filter?.subjectId) constraints.push(where("subjectId", "==", filter.subjectId));
-  const q = constraints.length
-    ? query(collection(services.db, "attendanceSummaries"), ...constraints)
-    : collection(services.db, "attendanceSummaries");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as AttendanceSummary);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("attendance_summaries").select("*");
+  if (filter?.studentUid) query = query.eq("student_uid", filter.studentUid);
+  if (filter?.sectionId) query = query.eq("section_id", filter.sectionId);
+  if (filter?.subjectId) query = query.eq("subject_id", filter.subjectId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => {
+    const mapped = mapRowToDomain<AttendanceSummary>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      percentage: Number(mapped.percentage),
+      threshold: Number(mapped.threshold),
+    };
+  });
 }
 
 export async function getAttendanceRecords(filter?: {
@@ -46,14 +49,14 @@ export async function getAttendanceRecords(filter?: {
     if (filter?.sectionId) list = list.filter((a) => a.sectionId === filter.sectionId);
     return [...list].sort((a, b) => b.date.localeCompare(a.date));
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.studentUid) constraints.push(where("studentUid", "==", filter.studentUid));
-  if (filter?.subjectId) constraints.push(where("subjectId", "==", filter.subjectId));
-  if (filter?.sectionId) constraints.push(where("sectionId", "==", filter.sectionId));
-  constraints.push(orderBy("date", "desc"));
-  const snap = await getDocs(query(collection(services.db, "attendance"), ...constraints));
-  return snap.docs.map((d) => d.data() as AttendanceRecord);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("attendance").select("*").order("date", { ascending: false });
+  if (filter?.studentUid) query = query.eq("student_uid", filter.studentUid);
+  if (filter?.subjectId) query = query.eq("subject_id", filter.subjectId);
+  if (filter?.sectionId) query = query.eq("section_id", filter.sectionId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<AttendanceRecord>(row as Record<string, unknown>));
 }
 
 export async function getClassSessions(filter?: {
@@ -66,15 +69,13 @@ export async function getClassSessions(filter?: {
     if (filter?.sectionId) list = list.filter((c) => c.sectionId === filter.sectionId);
     return [...list].sort((a, b) => b.date.localeCompare(a.date));
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.teacherUid) constraints.push(where("teacherUid", "==", filter.teacherUid));
-  if (filter?.sectionId) constraints.push(where("sectionId", "==", filter.sectionId));
-  const q = constraints.length
-    ? query(collection(services.db, "classSessions"), ...constraints)
-    : collection(services.db, "classSessions");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as ClassSession);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("class_sessions").select("*").order("date", { ascending: false });
+  if (filter?.teacherUid) query = query.eq("teacher_uid", filter.teacherUid);
+  if (filter?.sectionId) query = query.eq("section_id", filter.sectionId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<ClassSession>(row as Record<string, unknown>));
 }
 
 export async function submitAttendanceSession(
@@ -208,7 +209,7 @@ export async function submitAttendanceSession(
         actorEmail: actor.email,
         actorRole: actor.role,
         action: "MARK_ATTENDANCE_SESSION",
-        resourceType: "classSessions",
+        resourceType: "class_sessions",
         resourceId: sessionId,
         afterSummary: {
           subjectId: input.subjectId,
@@ -223,10 +224,18 @@ export async function submitAttendanceSession(
     return { sessionId, recordedCount: input.records.length };
   }
 
-  const services = getFirebaseServices()!;
-  const fn = httpsCallable(services.functions, "submitAttendanceSession");
-  const res = await fn(input);
-  return res.data as { sessionId: string; recordedCount: number };
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase.rpc("submit_attendance_session", {
+    p_subject_id: input.subjectId,
+    p_section_id: input.sectionId,
+    p_date: input.date,
+    p_start_time: input.startTime,
+    p_end_time: input.endTime,
+    p_topic: input.topic ?? "",
+    p_records: input.records,
+  });
+  if (error) throw new Error(error.message);
+  return data as { sessionId: string; recordedCount: number };
 }
 
 export async function correctAttendanceRecord(
@@ -282,7 +291,11 @@ export async function correctAttendanceRecord(
     return;
   }
 
-  const services = getFirebaseServices()!;
-  const fn = httpsCallable(services.functions, "correctAttendanceRecord");
-  await fn(input);
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase.rpc("correct_attendance_record", {
+    p_attendance_id: input.attendanceId,
+    p_new_status: input.newStatus,
+    p_reason: input.reason,
+  });
+  if (error) throw new Error(error.message);
 }
