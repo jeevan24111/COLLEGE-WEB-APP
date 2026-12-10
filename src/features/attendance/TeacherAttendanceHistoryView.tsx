@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
@@ -137,7 +135,7 @@ export function TeacherAttendanceHistoryView() {
         ]}
         actions={
           <Button asChild size="sm">
-            <Link href="/teacher/attendance/mark">
+            <Link to="/teacher/attendance/mark">
               <ClipboardCheck className="h-4 w-4" />
               Mark New Session
             </Link>
