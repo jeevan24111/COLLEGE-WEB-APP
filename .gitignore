@@ -9,13 +9,9 @@
 /playwright-report
 /test-results
 
-# Next.js
-/.next/
-/out/
-
-# Production
+# Vite / Production
+/dist
 /build
-/functions/lib
 
 # Misc
 .DS_Store
