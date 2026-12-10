@@ -32,3 +32,4 @@ Backend / Data Layer (Firebase Web SDK + Cloud Functions + Firestore/Storage Rul
 | `createTimetableSlot` | Client + Rule-enforced | `admin` | Runs `detectTimetableConflicts` for teacher, room, and section overlaps before write |
 | `createNotice` / `createEvent` | Client + Rule-enforced | `admin` or scoped `teacher` | Triggers Firestore Cloud Function notification dispatch |
 | `submitAssignment` / `reviewSubmission` | Client + Rule-enforced | `student` (owner) / `teacher` (owner) | Uploads attachments to Firebase Storage and updates `assignmentSubmissions` |
+
