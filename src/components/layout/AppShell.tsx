@@ -3,12 +3,15 @@ import { useNavigate } from "react-router-dom";
 import { Info } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { useAuth } from "@/features/auth/AuthContext";
+import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { cn } from "@/lib/utils/cn";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
   const { user, collegeSettings, isDemoMode, signOut } = useAuth();
+  const { theme } = useSeasonalTheme();
   const { sidebarCollapsed, mobileNavOpen, toggleSidebar, setMobileNavOpen } = useUiStore();
 
   if (!user) return null;
@@ -30,6 +33,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       />
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <div
+          aria-hidden="true"
+          className={cn(
+            "h-0.5 w-full bg-gradient-to-r transition-all duration-700 no-print",
+            theme.topRibbonClass
+          )}
+        />
         {isDemoMode ? (
           <div className="flex items-center justify-center gap-2 border-b bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 no-print">
             <Info className="h-3.5 w-3.5 shrink-0" />
