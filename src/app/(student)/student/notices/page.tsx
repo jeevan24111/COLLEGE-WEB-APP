@@ -155,3 +155,4 @@ export default function StudentNoticesPage() {
     </div>
   );
 }
+
