@@ -28,3 +28,4 @@ npm run build
 2. Add production hostname to Firebase Console -> Authentication -> Authorized Domains.
 3. Verify login across Admin, Teacher, and Student test accounts in production.
 4. Confirm Cloud Function triggers fire on notice publication and write `notifications` + `auditLogs`.
+
