@@ -27,10 +27,10 @@ export function StatCard({
   className,
 }: StatCardProps) {
   return (
-    <Card className={cn("transition-shadow hover:shadow-elevated", className)}>
+    <Card className={cn("transition-all duration-200 hover:border-primary/25 hover:shadow-elevated", className)}>
       <CardContent className="flex items-start justify-between gap-4 p-5">
         <div className="min-w-0 space-y-1">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
             {title}
           </p>
           <p className="text-2xl font-bold tracking-tight text-foreground">{value}</p>
@@ -38,7 +38,7 @@ export function StatCard({
             <p className="text-xs text-muted-foreground">{subtitle}</p>
           ) : null}
         </div>
-        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-lg", TONE_MAP[tone])}>
+        <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-current/15", TONE_MAP[tone])}>
           <Icon className="h-5 w-5" aria-hidden="true" />
         </div>
       </CardContent>
