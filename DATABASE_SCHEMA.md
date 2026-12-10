@@ -36,3 +36,4 @@ Firestore does not support SQL joins. To keep dashboards fast and avoid fetching
 
 ## Backup & Recovery
 Schedule automated Firestore managed exports using Google Cloud Scheduler + `gcloud firestore export gs://<backup-bucket>` and maintain point-in-time recovery (PITR) on production Firestore databases.
+
