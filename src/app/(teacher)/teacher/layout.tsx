@@ -10,3 +10,4 @@ export default function TeacherLayout({ children }: { children: React.ReactNode 
     </RoleGuard>
   );
 }
+
