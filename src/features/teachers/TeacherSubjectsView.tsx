@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { BookOpen, ClipboardCheck, Users } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTeacherScope } from "@/hooks/useCollegeData";
@@ -45,13 +43,13 @@ export function TeacherSubjectsView() {
               </CardHeader>
               <CardContent className="flex flex-wrap gap-2">
                 <Button asChild size="sm">
-                  <Link href={`/teacher/attendance/mark?sectionId=${a.sectionId}&subjectId=${a.subjectId}`}>
+                  <Link to={`/teacher/attendance/mark?sectionId=${a.sectionId}&subjectId=${a.subjectId}`}>
                     <ClipboardCheck className="h-4 w-4" />
                     Mark Attendance
                   </Link>
                 </Button>
                 <Button asChild size="sm" variant="outline">
-                  <Link href={`/teacher/classes/${a.sectionId}`}>
+                  <Link to={`/teacher/classes/${a.sectionId}`}>
                     <Users className="h-4 w-4" />
                     Class Roster
                   </Link>
