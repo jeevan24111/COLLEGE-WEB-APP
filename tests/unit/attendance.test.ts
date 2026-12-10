@@ -67,3 +67,4 @@ describe("attendance calculation utilities", () => {
     expect(overall.percentage).toBe(80);
   });
 });
+
