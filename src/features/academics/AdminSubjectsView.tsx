@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAcademicReferences } from "@/hooks/useCollegeData";
@@ -52,7 +50,7 @@ export function AdminSubjectsView() {
         ]}
         actions={
           <Button asChild size="sm" variant="outline">
-            <Link href="/admin/teacher-assignments">Assign Faculty to Subjects</Link>
+            <Link to="/admin/teacher-assignments">Assign Faculty to Subjects</Link>
           </Button>
         }
       />
