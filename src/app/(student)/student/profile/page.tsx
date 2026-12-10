@@ -42,3 +42,4 @@ export default function StudentProfilePage() {
 
   return <ProfileAndSettingsView mode="profile" extraMeta={extraMeta} />;
 }
+
