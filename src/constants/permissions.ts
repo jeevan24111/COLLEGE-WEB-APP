@@ -106,3 +106,4 @@ export function canAccessRoutePrefix(role: UserRole, pathname: string): boolean 
   if (pathname.startsWith("/admin")) return role === "admin";
   return true;
 }
+
