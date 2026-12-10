@@ -106,3 +106,4 @@ export const onEventCreated = onDocumentCreated("events/{eventId}", async (event
     sourceEventId: `event_${event.params.eventId}`,
   });
 });
+
