@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -63,10 +61,10 @@ export function AdminDashboardView() {
         actions={
           <div className="flex gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link href="/admin/reports">View Reports</Link>
+              <Link to="/admin/reports">View Reports</Link>
             </Button>
             <Button asChild size="sm">
-              <Link href="/admin/users">Provision Account</Link>
+              <Link to="/admin/users">Provision Account</Link>
             </Button>
           </div>
         }
