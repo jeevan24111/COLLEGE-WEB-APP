@@ -116,6 +116,25 @@ export async function getEvents(): Promise<CollegeEvent[]> {
   return readTableAll<CollegeEvent>("events");
 }
 
+export async function getPublicCollegeEvents(): Promise<CollegeEvent[]> {
+  if (isUsingDemoAdapter()) {
+    return getDemoState().events.filter(
+      (evt) => evt.status === "published" && evt.targetType === "college"
+    );
+  }
+  const supabase = getSupabaseClient();
+  if (!supabase) return [];
+  const { data, error } = await supabase
+    .from("events")
+    .select("*")
+    .eq("status", "published")
+    .eq("target_type", "college")
+    .order("start_date_time", { ascending: true })
+    .limit(6);
+  if (error || !data) return [];
+  return data.map((row) => mapRowToDomain<CollegeEvent>(row as Record<string, unknown>));
+}
+
 export async function createEvent(
   input: Omit<CollegeEvent, "eventId" | "status" | "createdBy" | "createdAt" | "updatedAt">,
   actor: UserProfile
