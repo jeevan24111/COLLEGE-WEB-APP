@@ -1,6 +1,4 @@
-"use client";
-
-import { useParams } from "next/navigation";
+import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -14,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 
 export function TeacherSectionRosterView() {
   const params = useParams<{ sectionId: string }>();
-  const sectionId = params.sectionId;
+  const sectionId = params.sectionId ?? "";
   const { user } = useAuth();
   const { assigned, isLoading: loadingAssigned } = useTeacherScope(user?.uid ?? "");
 
