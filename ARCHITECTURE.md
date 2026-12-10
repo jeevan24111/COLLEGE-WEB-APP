@@ -1,28 +1,26 @@
 # Architecture Documentation
 
-## Layered Web Architecture
+## Feature-Based Modular Architecture
 
 ```
-Presentation Layer (src/app/, src/components/, src/features/)
-   │  Next.js App Router layouts, RoleGuard, AppShell, DataTable, Forms, Recharts
-   ▼
-Application / Service Layer (src/services/, src/schemas/, src/constants/, src/lib/utils/)
-   │  Zod validation, attendance & timetable conflict engines, typed service modules
-   ▼
-Backend / Data Layer (Firebase Web SDK + Cloud Functions + Firestore/Storage Rules)
-   │  Firebase Auth, Cloud Firestore, Cloud Functions v2 (Admin SDK), Storage, FCM
+src/
+  app/                 Routing & layouts only (thin wrappers importing @/features/*)
+  features/            Feature modules & UI/domain orchestration (auth, dashboard, attendance, timetable, examinations, results, notices, events, assignments, fees, students, teachers, academics, users, reports, notifications, common)
+  components/          Reusable UI primitives (ui/, layout/, common/, attendance/, notifications/, forms/, tables/)
+  hooks/               Shared React hooks (useCollegeData.ts, usePermissions.ts)
+  stores/              Client-only UI state via Zustand (uiStore.ts)
+  services/            Feature-scoped database & Cloud Function operations (auth/, users/, academics/, timetable/, attendance/, examinations/, notices/, assignments/, fees/, notifications/, reports/, shared/)
+  lib/                 Firebase Web SDK init, RBAC policy, Zod schemas, demo adapter, math/CSV/timetable utilities
+  types/               Strict TypeScript domain models
 ```
 
-## Request Flow
-1. User signs in at `/login` via Firebase Authentication (`signInWithEmailAndPassword`).
-2. `AuthProvider` subscribes to `onAuthStateChanged` and loads the `users/{uid}` profile + trusted role.
-3. `RoleGuard` verifies active status (`isActive === true`) and route prefix access (`/student`, `/teacher`, `/admin`).
-4. Client services validate inputs with Zod (`src/schemas/index.ts`), query indexed Firestore collections, and invoke trusted Cloud Functions (`provisionUserAccount`, `updateUserStatusOrRole`, `submitAttendanceSession`, `correctAttendanceRecord`, `recordOfflineFeePayment`).
-5. Firestore triggers (`onNoticeCreated`, `onAssignmentCreated`, `onExaminationPublished`, `onResultPublished`, `onEventCreated`) persist durable `notifications` documents and send non-sensitive Web Push messages via FCM.
+## Major Architectural Decisions
+1. **Thin App Router Layer (`src/app/`)**: Every `page.tsx` is a minimal route entry point delegating to a dedicated container in `src/features/`, keeping Next.js routing cleanly separated from feature business logic.
+2. **Feature-Scoped Services (`src/services/*`)**: Database operations and Cloud Function calls live in domain-specific service files, backed by a strict Firebase Security Rules + Cloud Functions v2 boundary and an isolated Local Preview adapter when `.env.local` credentials are absent.
+3. **Server State vs UI State Separation**: TanStack Query manages asynchronous Firestore/Functions server state (`useAcademicReferences`, `useStudentProfile`, `useTeacherScope`), while Zustand (`useUiStore`) holds only lightweight client UI state (sidebar collapse & mobile drawer).
+4. **Defense-in-Depth Authorization**: Route guards (`RoleGuard`) and centralized RBAC (`src/lib/permissions/rbac.ts`) mirror `firestore.rules`, `storage.rules`, and Cloud Functions (`requireActiveCaller`) so client tampering cannot bypass security.
 
 ## Service Modules (`src/services/*` & `functions/src/*`)
-
-Client services are organized into focused domain folders (`src/services/auth/`, `users/`, `academics/`, `timetable/`, `attendance/`, `examinations/`, `notices/`, `assignments/`, `fees/`, `notifications/`, `reports/`, `shared/`), re-exported through `src/services/collegeService.ts`:
 
 | Module | Execution | Auth & Role | Notes |
 | --- | --- | --- | --- |
@@ -34,4 +32,3 @@ Client services are organized into focused domain folders (`src/services/auth/`,
 | `createTimetableSlot` | Client + Rule-enforced | `admin` | Runs `detectTimetableConflicts` for teacher, room, and section overlaps before write |
 | `createNotice` / `createEvent` | Client + Rule-enforced | `admin` or scoped `teacher` | Triggers Firestore Cloud Function notification dispatch |
 | `submitAssignment` / `reviewSubmission` | Client + Rule-enforced | `student` (owner) / `teacher` (owner) | Uploads attachments to Firebase Storage and updates `assignmentSubmissions` |
-
