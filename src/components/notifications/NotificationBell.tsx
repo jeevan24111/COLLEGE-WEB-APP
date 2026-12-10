@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { Bell } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -31,7 +29,7 @@ export function NotificationBell() {
       className="relative no-print"
       aria-label={`Notifications (${unreadCount} unread)`}
     >
-      <Link href={href}>
+      <Link to={href}>
         <Bell className="h-4 w-4" />
         {unreadCount > 0 ? (
           <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground">
