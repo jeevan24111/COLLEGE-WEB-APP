@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 
 export interface BreadcrumbItem {
@@ -15,7 +15,7 @@ export function Breadcrumbs({ items }: { items?: BreadcrumbItem[] }) {
         <span key={`${crumb.label}-${idx}`} className="inline-flex items-center gap-1">
           {idx > 0 && <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />}
           {crumb.href ? (
-            <Link href={crumb.href} className="hover:text-foreground hover:underline">
+            <Link to={crumb.href} className="hover:text-foreground hover:underline">
               {crumb.label}
             </Link>
           ) : (
