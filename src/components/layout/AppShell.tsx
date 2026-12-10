@@ -1,7 +1,5 @@
-"use client";
-
 import React from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router-dom";
 import { Info } from "lucide-react";
 import { useUiStore } from "@/stores/uiStore";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -9,7 +7,7 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { user, collegeSettings, isDemoMode, signOut } = useAuth();
   const { sidebarCollapsed, mobileNavOpen, toggleSidebar, setMobileNavOpen } = useUiStore();
 
@@ -17,7 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const handleLogout = async () => {
     await signOut();
-    router.replace("/login");
+    navigate("/login", { replace: true });
   };
 
   return (
@@ -36,7 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <div className="flex items-center justify-center gap-2 border-b bg-amber-50 px-4 py-1.5 text-xs font-medium text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 no-print">
             <Info className="h-3.5 w-3.5 shrink-0" />
             <span>
-              Local Preview Mode active (Firebase Web credentials not configured in <code>.env.local</code>). Changes persist in browser storage.
+              Local Preview Mode active (Supabase credentials not configured in <code>.env.local</code>). Changes persist in browser storage.
             </span>
           </div>
         ) : null}
