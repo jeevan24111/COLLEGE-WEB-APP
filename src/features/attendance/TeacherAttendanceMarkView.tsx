@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils/cn";
 
 function MarkAttendanceContent() {
   const { user } = useAuth();
@@ -221,41 +221,69 @@ function MarkAttendanceContent() {
               ) : (
                 students.map((student) => {
                   const status = statusMap[student.studentId] ?? "present";
+                  const isPresent = status === "present";
                   return (
                     <div
                       key={student.studentId}
-                      className="flex flex-col gap-2 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between"
+                      className={cn(
+                        "flex flex-col gap-3 rounded-xl border p-3.5 transition-colors sm:flex-row sm:items-center sm:justify-between",
+                        isPresent
+                          ? "border-border/80 bg-background/40 hover:border-border"
+                          : "border-destructive/30 bg-destructive/5"
+                      )}
                     >
-                      <div>
-                        <p className="text-sm font-semibold">{student.displayName}</p>
-                        <p className="text-xs text-muted-foreground">USN: {student.usn}</p>
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "h-2.5 w-2.5 shrink-0 rounded-full ring-4",
+                            isPresent
+                              ? "bg-success ring-success/15"
+                              : "bg-destructive ring-destructive/15"
+                          )}
+                        />
+                        <div>
+                          <p className="text-sm font-semibold text-foreground">{student.displayName}</p>
+                          <p className="text-xs text-muted-foreground font-mono">USN: {student.usn}</p>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <Badge variant={status === "present" ? "success" : "destructive"}>
-                          {status.toUpperCase()}
-                        </Badge>
-                        <Button
+                      <div
+                        role="group"
+                        aria-label={`Attendance status for ${student.displayName}`}
+                        className="inline-flex w-fit items-center gap-1 rounded-lg border border-border/80 bg-muted/60 p-1"
+                      >
+                        <button
                           type="button"
-                          size="sm"
-                          variant={status === "present" ? "success" : "outline"}
+                          aria-pressed={isPresent}
                           onClick={() =>
                             setStatusMap((prev) => ({ ...prev, [student.studentId]: "present" }))
                           }
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isPresent
+                              ? "bg-success text-success-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
                         >
                           <UserCheck className="h-3.5 w-3.5" />
                           Present
-                        </Button>
-                        <Button
+                        </button>
+                        <button
                           type="button"
-                          size="sm"
-                          variant={status === "absent" ? "destructive" : "outline"}
+                          aria-pressed={!isPresent}
                           onClick={() =>
                             setStatusMap((prev) => ({ ...prev, [student.studentId]: "absent" }))
                           }
+                          className={cn(
+                            "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            !isPresent
+                              ? "bg-destructive text-destructive-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                          )}
                         >
                           <UserX className="h-3.5 w-3.5" />
                           Absent
-                        </Button>
+                        </button>
                       </div>
                     </div>
                   );
@@ -263,7 +291,12 @@ function MarkAttendanceContent() {
               )}
 
               {students.length > 0 ? (
-                <div className="flex justify-end pt-4">
+                <div className="flex flex-col gap-3 border-t border-border/80 pt-4 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-xs text-muted-foreground">
+                    Summary:{" "}
+                    <span className="font-semibold text-success">{counts.present} Present</span> ·{" "}
+                    <span className="font-semibold text-destructive">{counts.absent} Absent</span>
+                  </p>
                   <Button type="button" onClick={() => setConfirmOpen(true)}>
                     <ClipboardCheck className="h-4 w-4" />
                     Review & Submit Attendance
