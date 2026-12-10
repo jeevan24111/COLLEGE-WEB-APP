@@ -1,5 +1,3 @@
-"use client";
-
 import { PageHeader } from "@/components/common/PageHeader";
 import { NotificationList } from "@/components/notifications/NotificationList";
 
