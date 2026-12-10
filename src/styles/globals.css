@@ -4,28 +4,29 @@
 
 @layer base {
   :root {
-    --background: 210 40% 98%;
+    color-scheme: light;
+    --background: 215 33% 97%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
 
-    /* Academic Royal Navy Blue */
-    --primary: 221 68% 33%;
-    --primary-foreground: 210 40% 98%;
+    /* Academic Royal Blue */
+    --primary: 221 76% 42%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 32% 93%;
+    --secondary: 214 28% 93%;
     --secondary-foreground: 222 47% 15%;
 
-    --muted: 214 32% 94%;
-    --muted-foreground: 215 16% 45%;
+    --muted: 214 28% 94%;
+    --muted-foreground: 215 16% 44%;
 
-    --accent: 214 60% 94%;
-    --accent-foreground: 221 68% 30%;
+    --accent: 214 55% 94%;
+    --accent-foreground: 221 76% 36%;
 
     --destructive: 0 72% 51%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive-foreground: 0 0% 100%;
 
     --success: 158 64% 35%;
     --success-foreground: 0 0% 100%;
@@ -33,44 +34,45 @@
     --warning: 38 92% 45%;
     --warning-foreground: 0 0% 100%;
 
-    --border: 214 25% 88%;
-    --input: 214 25% 86%;
-    --ring: 221 68% 38%;
-    --radius: 0.625rem;
+    --border: 214 24% 89%;
+    --input: 214 24% 86%;
+    --ring: 221 76% 48%;
+    --radius: 0.65rem;
   }
 
   .dark {
-    --background: 222 47% 7%;
+    color-scheme: dark;
+    --background: 222 44% 7%;
     --foreground: 210 40% 96%;
-    --card: 222 42% 10%;
+    --card: 222 38% 10.5%;
     --card-foreground: 210 40% 96%;
-    --popover: 222 42% 10%;
+    --popover: 222 38% 11.5%;
     --popover-foreground: 210 40% 96%;
 
-    --primary: 217 85% 60%;
-    --primary-foreground: 222 47% 9%;
+    --primary: 217 91% 56%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 217 32% 17%;
+    --secondary: 217 30% 16%;
     --secondary-foreground: 210 40% 96%;
 
-    --muted: 217 32% 15%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 217 30% 15%;
+    --muted-foreground: 215 20% 66%;
 
-    --accent: 217 35% 19%;
-    --accent-foreground: 213 94% 75%;
+    --accent: 217 34% 18%;
+    --accent-foreground: 213 94% 76%;
 
-    --destructive: 0 68% 55%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 54%;
+    --destructive-foreground: 0 0% 100%;
 
-    --success: 158 60% 42%;
-    --success-foreground: 222 47% 9%;
+    --success: 158 64% 40%;
+    --success-foreground: 0 0% 100%;
 
-    --warning: 38 92% 55%;
+    --warning: 38 92% 52%;
     --warning-foreground: 222 47% 9%;
 
-    --border: 217 30% 20%;
-    --input: 217 30% 22%;
-    --ring: 217 85% 60%;
+    --border: 217 28% 19%;
+    --input: 217 28% 21%;
+    --ring: 217 91% 60%;
   }
 }
 
@@ -85,7 +87,7 @@
   }
 
   :focus-visible {
-    @apply outline-none ring-2 ring-ring ring-offset-2 ring-offset-background;
+    @apply outline-none ring-2 ring-ring/70 ring-offset-1 ring-offset-background;
   }
 }
 
