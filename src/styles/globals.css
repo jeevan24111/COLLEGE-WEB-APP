@@ -98,3 +98,59 @@
     color: #0f172a !important;
   }
 }
+
+@keyframes campus-fall-slow {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.55;
+  }
+  85% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(28px, 108vh, 0) rotate(240deg);
+    opacity: 0;
+  }
+}
+
+@keyframes campus-rise-glow {
+  0% {
+    transform: translate3d(0, 105vh, 0) scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-22px, -10vh, 0) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.animate-campus-fall {
+  animation-name: campus-fall-slow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+.animate-campus-rise {
+  animation-name: campus-rise-glow;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-campus-fall,
+  .animate-campus-rise {
+    animation: none !important;
+    display: none !important;
+  }
+}
