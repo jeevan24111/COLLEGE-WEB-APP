@@ -37,3 +37,4 @@ test.describe("College Web App — Multi-Role E2E Journeys", () => {
     await expect(page.getByText("Administration Overview")).toBeVisible();
   });
 });
+
