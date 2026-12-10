@@ -8,6 +8,7 @@ import {
   readTableAll,
   upsertTableRow,
 } from "@/services/shared/helpers";
+import type { BulkStudentPayloadItem } from "@/lib/utils/bulkStudents";
 import type {
   NotificationPreferences,
   StudentRecord,
@@ -240,6 +241,125 @@ export async function provisionUser(
   const loaded = await fetchUserProfile(data.uid);
   if (!loaded) throw new Error("User provisioned, but failed to load profile.");
   return loaded;
+}
+
+export interface BulkProvisionStudentsResult {
+  createdCount: number;
+  failedCount: number;
+  results: Array<{
+    rowNumber: number;
+    email: string;
+    usn: string;
+    status: "created" | "failed";
+    uid?: string;
+    error?: string;
+  }>;
+}
+
+export async function bulkProvisionStudents(
+  students: BulkStudentPayloadItem[],
+  actor: UserProfile
+): Promise<BulkProvisionStudentsResult> {
+  if (isUsingDemoAdapter()) {
+    const results: BulkProvisionStudentsResult["results"] = [];
+    updateDemoState((s) => {
+      for (const item of students) {
+        const email = item.email.trim().toLowerCase();
+        const usn = item.usn.trim().toUpperCase();
+        if (s.users.some((u) => u.email.toLowerCase() === email)) {
+          results.push({
+            rowNumber: item.rowNumber,
+            email,
+            usn,
+            status: "failed",
+            error: "Email already exists.",
+          });
+          continue;
+        }
+        if (s.students.some((st) => st.usn.toUpperCase() === usn)) {
+          results.push({
+            rowNumber: item.rowNumber,
+            email,
+            usn,
+            status: "failed",
+            error: "USN already exists.",
+          });
+          continue;
+        }
+
+        const uid = randomId("stu");
+        const now = nowIso();
+        s.users.unshift({
+          uid,
+          displayName: item.displayName,
+          email,
+          role: "student",
+          phone: item.phone ?? "",
+          isActive: true,
+          notificationPreferences: {
+            inApp: true,
+            push: false,
+            attendanceAlerts: true,
+            feeReminders: true,
+          },
+          createdAt: now,
+          updatedAt: now,
+        });
+        s.students.unshift({
+          studentId: uid,
+          uid,
+          displayName: item.displayName,
+          email,
+          usn,
+          departmentId: item.departmentId,
+          courseId: item.courseId,
+          academicYearId: item.academicYearId,
+          semesterId: item.semesterId,
+          sectionId: item.sectionId,
+          admissionYear: item.admissionYear,
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        });
+        results.push({ rowNumber: item.rowNumber, email, usn, status: "created", uid });
+      }
+      const createdCount = results.filter((r) => r.status === "created").length;
+      if (createdCount > 0) {
+        s.auditLogs.unshift({
+          logId: randomId("audit"),
+          actorUid: actor.uid,
+          actorEmail: actor.email,
+          actorRole: actor.role,
+          action: "BULK_PROVISION_STUDENTS",
+          resourceType: "students",
+          resourceId: `batch-${Date.now()}`,
+          afterSummary: {
+            requestedCount: results.length,
+            createdCount,
+            failedCount: results.length - createdCount,
+          },
+          createdAt: nowIso(),
+        });
+      }
+      return s;
+    });
+    const createdCount = results.filter((r) => r.status === "created").length;
+    return {
+      createdCount,
+      failedCount: results.length - createdCount,
+      results,
+    };
+  }
+
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase.functions.invoke<BulkProvisionStudentsResult & { error?: string }>(
+    "bulk-provision-students",
+    { body: { students } }
+  );
+  if (error || !data || !Array.isArray(data.results)) {
+    throw new Error(error?.message ?? data?.error ?? "Bulk provisioning failed.");
+  }
+  return data;
 }
 
 export async function toggleUserActiveStatus(
