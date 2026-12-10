@@ -29,3 +29,4 @@
 - `npm run build` (`next build`): Passed across 54 routes (exit code 0).
 - `npm run test:e2e` (`playwright test`): Blocked — Playwright headless Chromium binary not installed in cache (`npx playwright install` required).
 - Live Chrome DevTools verification: Blocked — Chrome remote debugging not enabled (`DevToolsActivePort` not found at `/home/zetaorion/.config/google-chrome/DevToolsActivePort`).
+
