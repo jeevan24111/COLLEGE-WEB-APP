@@ -23,8 +23,15 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
     toggleFestivalEffects,
   } = useSeasonalTheme();
 
+  const initials = user.displayName
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? "")
+    .join("");
+
   return (
-    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b bg-card/95 px-4 backdrop-blur sm:px-6 no-print">
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border/80 bg-card/85 px-4 backdrop-blur-md sm:px-6 no-print">
       <div className="flex items-center gap-3 min-w-0">
         <Button
           type="button"
@@ -37,7 +44,7 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
           <Menu className="h-5 w-5" />
         </Button>
         <div className="hidden sm:block min-w-0">
-          <p className="truncate text-sm font-semibold text-foreground">
+          <p className="truncate text-sm font-semibold tracking-tight text-foreground">
             {collegeSettings.collegeName}
           </p>
           <p className="truncate text-xs text-muted-foreground">
@@ -83,7 +90,13 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
         </Button>
         <ThemeToggle />
         <NotificationBell />
-        <div className="hidden md:flex items-center gap-2 border-l pl-3">
+        <div className="hidden md:flex items-center gap-2.5 border-l border-border/80 pl-3">
+          <div
+            aria-hidden="true"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/12 text-xs font-semibold text-primary ring-1 ring-primary/20 dark:bg-primary/20 dark:text-sky-300"
+          >
+            {initials || "U"}
+          </div>
           <div className="text-right">
             <p className="text-xs font-semibold leading-none">{user.displayName}</p>
             <p className="mt-1 text-[11px] text-muted-foreground leading-none">{user.email}</p>
@@ -96,6 +109,7 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
           size="sm"
           onClick={onLogout}
           aria-label="Log out"
+          className="ml-1"
         >
           <LogOut className="h-4 w-4" />
           <span className="hidden sm:inline">Logout</span>
