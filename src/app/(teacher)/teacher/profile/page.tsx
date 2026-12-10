@@ -29,3 +29,4 @@ export default function TeacherProfilePage() {
 
   return <ProfileAndSettingsView mode="profile" extraMeta={extraMeta} />;
 }
+
