@@ -1,6 +1,4 @@
-"use client";
-
-import { useParams } from "next/navigation";
+import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -16,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 
 export function StudentSubjectAttendanceView() {
   const params = useParams<{ subjectId: string }>();
-  const subjectId = params.subjectId;
+  const subjectId = params.subjectId ?? "";
   const { user, collegeSettings } = useAuth();
   const uid = user?.uid ?? "";
   const threshold = collegeSettings.attendanceThreshold;
