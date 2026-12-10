@@ -66,3 +66,4 @@ describe("timetable conflict detection", () => {
     expect(conflicts).toHaveLength(1);
   });
 });
+
