@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { ArrowRight, GraduationCap } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useTeacherScope } from "@/hooks/useCollegeData";
@@ -56,7 +54,7 @@ export function TeacherClassesView() {
               </CardHeader>
               <CardContent>
                 <Button asChild variant="outline" size="sm">
-                  <Link href={`/teacher/classes/${sec.sectionId}`}>
+                  <Link to={`/teacher/classes/${sec.sectionId}`}>
                     Open Student Roster
                     <ArrowRight className="h-4 w-4" />
                   </Link>
