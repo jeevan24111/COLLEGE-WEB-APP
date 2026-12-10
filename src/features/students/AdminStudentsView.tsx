@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
@@ -86,7 +84,7 @@ export function AdminStudentsView() {
               Export CSV
             </Button>
             <Button asChild size="sm">
-              <Link href="/admin/students/new">
+              <Link to="/admin/students/new">
                 <UserPlus className="h-4 w-4" />
                 Add Student
               </Link>
