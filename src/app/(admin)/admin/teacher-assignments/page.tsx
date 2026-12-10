@@ -124,3 +124,4 @@ export default function AdminTeacherAssignmentsPage() {
     </div>
   );
 }
+
