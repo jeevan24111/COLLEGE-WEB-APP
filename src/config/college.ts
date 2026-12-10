@@ -54,3 +54,4 @@ export function getFirebaseConfigStatus(): FirebaseConfigStatus {
     missingKeys,
   };
 }
+
