@@ -1,13 +1,7 @@
-import {
-  onAuthStateChanged,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
-  signOut as firebaseSignOut,
-  type User as FirebaseUser,
-} from "firebase/auth";
+import type { User as SupabaseAuthUser } from "@supabase/supabase-js";
 import { DEMO_ACCOUNTS } from "@/lib/demo/demoData";
 import { getDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import { isUsingDemoAdapter } from "@/services/shared/helpers";
 import { fetchUserProfile } from "@/services/users/userService";
 import type { UserProfile } from "@/types/domain";
@@ -37,19 +31,27 @@ export async function signInUser(email: string, password: string): Promise<UserP
     return user;
   }
 
-  const services = getFirebaseServices();
-  if (!services) {
-    throw new Error("Firebase is not configured. Check .env.local or enable local preview mode.");
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase is not configured. Check .env.local or enable local preview mode.");
   }
 
-  const cred = await signInWithEmailAndPassword(services.auth, email.trim(), password);
-  const profile = await fetchUserProfile(cred.user.uid);
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error || !data.user) {
+    throw new Error(error?.message ?? "Invalid email or password.");
+  }
+
+  const profile = await fetchUserProfile(data.user.id);
   if (!profile) {
-    await firebaseSignOut(services.auth);
-    throw new Error("User profile record not found in Firestore.");
+    await supabase.auth.signOut();
+    throw new Error("User profile record not found in PostgreSQL.");
   }
   if (!profile.isActive) {
-    await firebaseSignOut(services.auth);
+    await supabase.auth.signOut();
     throw new Error("ACCOUNT_DISABLED");
   }
   return profile;
@@ -62,9 +64,9 @@ export async function signOutUser(): Promise<void> {
     }
     return;
   }
-  const services = getFirebaseServices();
-  if (services) {
-    await firebaseSignOut(services.auth);
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    await supabase.auth.signOut();
   }
 }
 
@@ -72,11 +74,16 @@ export async function requestPasswordReset(email: string): Promise<void> {
   if (isUsingDemoAdapter()) {
     return;
   }
-  const services = getFirebaseServices();
-  if (!services) {
-    throw new Error("Firebase Authentication is not configured.");
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    throw new Error("Supabase Authentication is not configured.");
   }
-  await sendPasswordResetEmail(services.auth, email.trim());
+  const redirectTo =
+    typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+  const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo });
+  if (error) {
+    throw new Error(error.message);
+  }
 }
 
 export function getDemoSessionUid(): string | null {
@@ -85,7 +92,7 @@ export function getDemoSessionUid(): string | null {
 }
 
 export function subscribeAuthUser(
-  callback: (firebaseUser: FirebaseUser | null, profile: UserProfile | null) => void
+  callback: (authUser: SupabaseAuthUser | null, profile: UserProfile | null) => void
 ): () => void {
   if (isUsingDemoAdapter()) {
     const uid = getDemoSessionUid();
@@ -94,22 +101,48 @@ export function subscribeAuthUser(
     return () => {};
   }
 
-  const services = getFirebaseServices();
-  if (!services) {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
     callback(null, null);
     return () => {};
   }
 
-  return onAuthStateChanged(services.auth, async (fbUser) => {
-    if (!fbUser) {
+  let active = true;
+
+  void supabase.auth.getSession().then(async ({ data }) => {
+    if (!active) return;
+    const sessionUser = data.session?.user ?? null;
+    if (!sessionUser) {
       callback(null, null);
       return;
     }
     try {
-      const profile = await fetchUserProfile(fbUser.uid);
-      callback(fbUser, profile);
+      const profile = await fetchUserProfile(sessionUser.id);
+      if (active) callback(sessionUser, profile);
     } catch {
-      callback(fbUser, null);
+      if (active) callback(sessionUser, null);
     }
   });
+
+  const { data: subscriptionData } = supabase.auth.onAuthStateChange(
+    async (_event, session) => {
+      if (!active) return;
+      const sessionUser = session?.user ?? null;
+      if (!sessionUser) {
+        callback(null, null);
+        return;
+      }
+      try {
+        const profile = await fetchUserProfile(sessionUser.id);
+        if (active) callback(sessionUser, profile);
+      } catch {
+        if (active) callback(sessionUser, null);
+      }
+    }
+  );
+
+  return () => {
+    active = false;
+    subscriptionData.subscription.unsubscribe();
+  };
 }
