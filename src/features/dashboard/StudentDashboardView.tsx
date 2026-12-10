@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -136,7 +134,7 @@ export function StudentDashboardView() {
         }
         actions={
           <Button asChild size="sm" variant="outline">
-            <Link href="/student/attendance">View Attendance Details</Link>
+            <Link to="/student/attendance">View Attendance Details</Link>
           </Button>
         }
       />
@@ -159,7 +157,7 @@ export function StudentDashboardView() {
             </div>
           </div>
           <Button asChild size="sm" variant="destructive">
-            <Link href="/student/attendance">Check Recovery Plan</Link>
+            <Link to="/student/attendance">Check Recovery Plan</Link>
           </Button>
         </div>
       ) : null}
@@ -209,7 +207,7 @@ export function StudentDashboardView() {
               summaries.map((sub) => (
                 <Link
                   key={sub.summaryId}
-                  href={`/student/attendance/${sub.subjectId}`}
+                  to={`/student/attendance/${sub.subjectId}`}
                   className="block rounded-md border p-3 transition-colors hover:bg-muted/40"
                 >
                   <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -345,7 +343,7 @@ export function StudentDashboardView() {
               unreadNotifs.map((n) => (
                 <Link
                   key={n.notificationId}
-                  href={n.targetRoute || "/student/notifications"}
+                  to={n.targetRoute || "/student/notifications"}
                   className="block rounded-md border p-3 hover:bg-muted/40"
                 >
                   <p className="text-xs font-semibold">{n.title}</p>
