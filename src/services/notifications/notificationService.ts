@@ -1,7 +1,6 @@
-import { collection, doc, getDocs, limit, orderBy, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { isUsingDemoAdapter, mapRowToDomain, nowIso } from "@/services/shared/helpers";
 import type { NotificationItem } from "@/types/domain";
 
 export async function getNotifications(recipientUid: string): Promise<NotificationItem[]> {
@@ -10,16 +9,15 @@ export async function getNotifications(recipientUid: string): Promise<Notificati
       .notifications.filter((n) => n.recipientUid === recipientUid)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
-  const services = getFirebaseServices()!;
-  const snap = await getDocs(
-    query(
-      collection(services.db, "notifications"),
-      where("recipientUid", "==", recipientUid),
-      orderBy("createdAt", "desc"),
-      limit(50)
-    )
-  );
-  return snap.docs.map((d) => d.data() as NotificationItem);
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase
+    .from("notifications")
+    .select("*")
+    .eq("recipient_uid", recipientUid)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<NotificationItem>(row as Record<string, unknown>));
 }
 
 export async function markNotificationRead(notificationId: string, isRead = true): Promise<void> {
@@ -34,11 +32,15 @@ export async function markNotificationRead(notificationId: string, isRead = true
     });
     return;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "notifications", notificationId), {
-    isRead,
-    readAt: isRead ? serverTimestamp() : null,
-  });
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("notifications")
+    .update({
+      is_read: isRead,
+      read_at: isRead ? nowIso() : null,
+    })
+    .eq("notification_id", notificationId);
+  if (error) throw new Error(error.message);
 }
 
 export async function markAllNotificationsRead(recipientUid: string): Promise<void> {
@@ -52,8 +54,11 @@ export async function markAllNotificationsRead(recipientUid: string): Promise<vo
     });
     return;
   }
-  const list = await getNotifications(recipientUid);
-  await Promise.all(
-    list.filter((n) => !n.isRead).map((n) => markNotificationRead(n.notificationId, true))
-  );
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("notifications")
+    .update({ is_read: true, read_at: nowIso() })
+    .eq("recipient_uid", recipientUid)
+    .eq("is_read", false);
+  if (error) throw new Error(error.message);
 }
