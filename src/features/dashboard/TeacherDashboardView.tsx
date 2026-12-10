@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -82,7 +80,7 @@ export function TeacherDashboardView() {
         }
         actions={
           <Button asChild size="sm">
-            <Link href="/teacher/attendance/mark">
+            <Link to="/teacher/attendance/mark">
               <ClipboardCheck className="h-4 w-4" />
               Mark Attendance
             </Link>
@@ -180,11 +178,11 @@ export function TeacherDashboardView() {
                 </div>
                 <div className="flex gap-2">
                   <Button asChild size="sm" variant="outline">
-                    <Link href={`/teacher/classes/${item.sectionId}`}>Roster</Link>
+                    <Link to={`/teacher/classes/${item.sectionId}`}>Roster</Link>
                   </Button>
                   <Button asChild size="sm">
                     <Link
-                      href={`/teacher/attendance/mark?sectionId=${item.sectionId}&subjectId=${item.subjectId}`}
+                      to={`/teacher/attendance/mark?sectionId=${item.sectionId}&subjectId=${item.subjectId}`}
                     >
                       Mark
                     </Link>
