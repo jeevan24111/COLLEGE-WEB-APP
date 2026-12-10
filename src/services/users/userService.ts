@@ -1,22 +1,12 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-} from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   isUsingDemoAdapter,
+  mapRowToDomain,
   nowIso,
   randomId,
-  readCollectionAll,
+  readTableAll,
+  upsertTableRow,
 } from "@/services/shared/helpers";
 import type {
   NotificationPreferences,
@@ -31,11 +21,15 @@ export async function fetchUserProfile(uid: string): Promise<UserProfile | null>
   if (isUsingDemoAdapter()) {
     return getDemoState().users.find((u) => u.uid === uid) ?? null;
   }
-  const services = getFirebaseServices();
-  if (!services) return null;
-  const snap = await getDoc(doc(services.db, "users", uid));
-  if (!snap.exists()) return null;
-  return snap.data() as UserProfile;
+  const supabase = getSupabaseClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase
+    .from("users")
+    .select("*")
+    .eq("uid", uid)
+    .maybeSingle();
+  if (error || !data) return null;
+  return mapRowToDomain<UserProfile>(data as Record<string, unknown>);
 }
 
 export async function updateOwnProfile(
@@ -65,12 +59,18 @@ export async function updateOwnProfile(
     });
     return updated;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "users", uid), {
-    displayName: updates.displayName,
-    phone: updates.phone ?? "",
-    updatedAt: serverTimestamp(),
-  });
+
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("users")
+    .update({
+      display_name: updates.displayName,
+      phone: updates.phone ?? "",
+      updated_at: nowIso(),
+    })
+    .eq("uid", uid);
+  if (error) throw new Error(error.message);
+
   const profile = await fetchUserProfile(uid);
   if (!profile) throw new Error("Failed to reload profile.");
   return profile;
@@ -92,11 +92,17 @@ export async function updateNotificationPreferences(
     });
     return updated;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "users", uid), {
-    notificationPreferences: prefs,
-    updatedAt: serverTimestamp(),
-  });
+
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("users")
+    .update({
+      notification_preferences: prefs,
+      updated_at: nowIso(),
+    })
+    .eq("uid", uid);
+  if (error) throw new Error(error.message);
+
   const profile = await fetchUserProfile(uid);
   if (!profile) throw new Error("Failed to reload profile.");
   return profile;
@@ -104,7 +110,7 @@ export async function updateNotificationPreferences(
 
 export async function getUsers(): Promise<UserProfile[]> {
   if (isUsingDemoAdapter()) return getDemoState().users;
-  return readCollectionAll<UserProfile>("users");
+  return readTableAll<UserProfile>("users");
 }
 
 export async function provisionUser(
@@ -196,35 +202,41 @@ export async function provisionUser(
     return user;
   }
 
-  const services = getFirebaseServices()!;
-  const fn = httpsCallable(services.functions, "provisionUserAccount");
-  const res = await fn({
-    email: input.email,
-    password: input.password,
-    displayName: input.displayName,
-    role: input.role,
-    phone: input.phone,
-    studentProfile:
-      input.role === "student"
-        ? {
-            usn: input.usn,
-            departmentId: input.departmentId,
-            courseId: input.courseId,
-            academicYearId: input.academicYearId,
-            semesterId: input.semesterId,
-            sectionId: input.sectionId,
-            admissionYear: input.admissionYear ?? new Date().getFullYear(),
-          }
-        : undefined,
-    teacherProfile:
-      input.role === "teacher"
-        ? {
-            employeeId: input.employeeId,
-            departmentId: input.departmentId,
-          }
-        : undefined,
-  });
-  const data = res.data as { uid: string };
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase.functions.invoke<{ uid: string; error?: string }>(
+    "provision-user",
+    {
+      body: {
+        email: input.email,
+        password: input.password,
+        displayName: input.displayName,
+        role: input.role,
+        phone: input.phone,
+        studentProfile:
+          input.role === "student"
+            ? {
+                usn: input.usn,
+                departmentId: input.departmentId,
+                courseId: input.courseId,
+                academicYearId: input.academicYearId,
+                semesterId: input.semesterId,
+                sectionId: input.sectionId,
+                admissionYear: input.admissionYear ?? new Date().getFullYear(),
+              }
+            : undefined,
+        teacherProfile:
+          input.role === "teacher"
+            ? {
+                employeeId: input.employeeId,
+                departmentId: input.departmentId,
+              }
+            : undefined,
+      },
+    }
+  );
+  if (error || !data?.uid) {
+    throw new Error(error?.message ?? data?.error ?? "User provisioning failed.");
+  }
   const loaded = await fetchUserProfile(data.uid);
   if (!loaded) throw new Error("User provisioned, but failed to load profile.");
   return loaded;
@@ -262,9 +274,11 @@ export async function toggleUserActiveStatus(
     return;
   }
 
-  const services = getFirebaseServices()!;
-  const fn = httpsCallable(services.functions, "updateUserStatusOrRole");
-  await fn({ targetUid, isActive });
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase.functions.invoke("update-user-status", {
+    body: { targetUid, isActive },
+  });
+  if (error) throw new Error(error.message);
 }
 
 export async function getStudents(filter?: {
@@ -277,38 +291,46 @@ export async function getStudents(filter?: {
     if (filter?.departmentId) list = list.filter((s) => s.departmentId === filter.departmentId);
     return list;
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.sectionId) constraints.push(where("sectionId", "==", filter.sectionId));
-  if (filter?.departmentId) constraints.push(where("departmentId", "==", filter.departmentId));
-  const q = constraints.length
-    ? query(collection(services.db, "students"), ...constraints)
-    : collection(services.db, "students");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as StudentRecord);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("students").select("*");
+  if (filter?.sectionId) query = query.eq("section_id", filter.sectionId);
+  if (filter?.departmentId) query = query.eq("department_id", filter.departmentId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<StudentRecord>(row as Record<string, unknown>));
 }
 
 export async function getStudentByUid(uid: string): Promise<StudentRecord | null> {
   if (isUsingDemoAdapter()) {
     return getDemoState().students.find((s) => s.uid === uid) ?? null;
   }
-  const services = getFirebaseServices()!;
-  const snap = await getDoc(doc(services.db, "students", uid));
-  return snap.exists() ? (snap.data() as StudentRecord) : null;
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase
+    .from("students")
+    .select("*")
+    .eq("uid", uid)
+    .maybeSingle();
+  if (error || !data) return null;
+  return mapRowToDomain<StudentRecord>(data as Record<string, unknown>);
 }
 
 export async function getTeachers(): Promise<TeacherRecord[]> {
   if (isUsingDemoAdapter()) return getDemoState().teachers;
-  return readCollectionAll<TeacherRecord>("teachers");
+  return readTableAll<TeacherRecord>("teachers");
 }
 
 export async function getTeacherByUid(uid: string): Promise<TeacherRecord | null> {
   if (isUsingDemoAdapter()) {
     return getDemoState().teachers.find((t) => t.uid === uid) ?? null;
   }
-  const services = getFirebaseServices()!;
-  const snap = await getDoc(doc(services.db, "teachers", uid));
-  return snap.exists() ? (snap.data() as TeacherRecord) : null;
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase
+    .from("teachers")
+    .select("*")
+    .eq("uid", uid)
+    .maybeSingle();
+  if (error || !data) return null;
+  return mapRowToDomain<TeacherRecord>(data as Record<string, unknown>);
 }
 
 export async function getTeacherAssignments(teacherUid?: string): Promise<TeacherAssignment[]> {
@@ -316,12 +338,12 @@ export async function getTeacherAssignments(teacherUid?: string): Promise<Teache
     const list = getDemoState().teacherAssignments;
     return teacherUid ? list.filter((a) => a.teacherUid === teacherUid) : list;
   }
-  const services = getFirebaseServices()!;
-  const q = teacherUid
-    ? query(collection(services.db, "teacherAssignments"), where("teacherUid", "==", teacherUid))
-    : collection(services.db, "teacherAssignments");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as TeacherAssignment);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("teacher_assignments").select("*");
+  if (teacherUid) query = query.eq("teacher_uid", teacherUid);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<TeacherAssignment>(row as Record<string, unknown>));
 }
 
 export async function saveTeacherAssignment(input: {
@@ -361,12 +383,9 @@ export async function saveTeacherAssignment(input: {
     return record;
   }
 
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "teacherAssignments", assignmentId), record);
-  await setDoc(doc(services.db, "teacherSections", `${input.teacherUid}_${input.sectionId}`), {
-    teacherUid: input.teacherUid,
-    sectionId: input.sectionId,
-    updatedAt: serverTimestamp(),
-  });
-  return record;
+  return upsertTableRow<TeacherAssignment>(
+    "teacher_assignments",
+    record as unknown as Record<string, unknown>,
+    "assignment_id"
+  );
 }
