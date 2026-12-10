@@ -1,5 +1,3 @@
-"use client";
-
 import { LogOut, Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RoleBadge } from "@/components/common/RoleBadge";
