@@ -426,12 +426,18 @@ CREATE TABLE IF NOT EXISTS public.audit_logs (
 -- -----------------------------------------------------------------------------
 -- 6. Performance Indexes
 -- -----------------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_courses_department ON public.courses(department_id);
+CREATE INDEX IF NOT EXISTS idx_semesters_course ON public.semesters(course_id, academic_year_id);
+CREATE INDEX IF NOT EXISTS idx_sections_semester ON public.sections(semester_id, department_id);
+CREATE INDEX IF NOT EXISTS idx_subjects_semester ON public.subjects(semester_id, department_id);
 CREATE INDEX IF NOT EXISTS idx_students_section ON public.students(section_id);
 CREATE INDEX IF NOT EXISTS idx_students_department ON public.students(department_id);
 CREATE INDEX IF NOT EXISTS idx_teacher_assignments_teacher ON public.teacher_assignments(teacher_uid);
+CREATE INDEX IF NOT EXISTS idx_teacher_assignments_scope ON public.teacher_assignments(section_id, subject_id);
 CREATE INDEX IF NOT EXISTS idx_timetables_section ON public.timetables(section_id);
 CREATE INDEX IF NOT EXISTS idx_timetables_teacher ON public.timetables(teacher_id);
 CREATE INDEX IF NOT EXISTS idx_class_sessions_teacher ON public.class_sessions(teacher_uid, date DESC);
+CREATE INDEX IF NOT EXISTS idx_attendance_session ON public.attendance(session_id);
 CREATE INDEX IF NOT EXISTS idx_attendance_student_subject ON public.attendance(student_uid, subject_id, date DESC);
 CREATE INDEX IF NOT EXISTS idx_attendance_summaries_student ON public.attendance_summaries(student_uid);
 CREATE INDEX IF NOT EXISTS idx_examinations_semester ON public.examinations(semester_id);
@@ -442,6 +448,7 @@ CREATE INDEX IF NOT EXISTS idx_assignments_teacher ON public.assignments(teacher
 CREATE INDEX IF NOT EXISTS idx_submissions_assignment ON public.assignment_submissions(assignment_id);
 CREATE INDEX IF NOT EXISTS idx_submissions_student ON public.assignment_submissions(student_uid);
 CREATE INDEX IF NOT EXISTS idx_fees_student ON public.fees(student_uid);
+CREATE INDEX IF NOT EXISTS idx_fee_tx_fee ON public.fee_transactions(fee_id);
 CREATE INDEX IF NOT EXISTS idx_fee_tx_student ON public.fee_transactions(student_uid);
 CREATE INDEX IF NOT EXISTS idx_notifications_recipient ON public.notifications(recipient_uid, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_audit_logs_created ON public.audit_logs(created_at DESC);
