@@ -1948,3 +1948,4 @@ export async function getAuditLogs(): Promise<AuditLog[]> {
   );
   return snap.docs.map((d) => d.data() as AuditLog);
 }
+
