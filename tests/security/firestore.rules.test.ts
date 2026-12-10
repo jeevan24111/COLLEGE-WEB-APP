@@ -82,3 +82,4 @@ runRulesTests().catch((err) => {
   console.error("Firestore Rules test failed:", err);
   process.exit(1);
 });
+
