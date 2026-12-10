@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useQuery } from "@tanstack/react-query";
+import { differenceInCalendarDays, format, parseISO } from "date-fns";
 import {
   GraduationCap,
   Lock,
@@ -21,6 +23,11 @@ import {
   ClipboardCheck,
   HelpCircle,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  CalendarDays,
+  MapPin,
+  PartyPopper,
   X,
   Loader2,
   AlertTriangle,
@@ -29,13 +36,20 @@ import { toast } from "sonner";
 import { loginSchema } from "@/lib/validation/schemas";
 import { useAuth, getDefaultDashboardRoute } from "@/features/auth/AuthContext";
 import { DEMO_ACCOUNTS } from "@/lib/demo/demoData";
+import { getPublicCollegeEvents } from "@/services/notices/noticeService";
+import {
+  FESTIVAL_THEMES,
+  detectFestivalTheme,
+  type FestivalThemeId,
+} from "@/features/auth/festivalThemes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { cn } from "@/lib/utils/cn";
-import type { UserRole } from "@/types/domain";
+import type { CollegeEvent, UserRole } from "@/types/domain";
 
 type LoginValues = z.infer<typeof loginSchema>;
 
@@ -45,7 +59,6 @@ interface RoleShowcaseItem {
   portalName: string;
   tagline: string;
   badge: string;
-  accentGradient: string;
   icon: typeof BookOpen;
   highlights: Array<{
     title: string;
@@ -61,22 +74,21 @@ const ROLE_SHOWCASE: Record<UserRole, RoleShowcaseItem> = {
     portalName: "Student Academic Workspace",
     tagline: "Stay on top of attendance thresholds, classes, coursework, and semester results.",
     badge: "75% Attendance Tracker",
-    accentGradient: "from-sky-500 via-primary to-cyan-500",
     icon: BookOpen,
     highlights: [
       {
-        title: "Subject-Wise Attendance",
-        detail: "Live shortage alerts and safe-bunk insights per course.",
+        title: "Subject Attendance",
+        detail: "Live shortage alerts and safe-bunk insights.",
         icon: BarChart3,
       },
       {
-        title: "Daily Timetable & Exams",
-        detail: "Section schedules, upcoming hall tickets, and marks.",
+        title: "Timetable & Exams",
+        detail: "Daily schedule, exam halls, and results.",
         icon: CalendarClock,
       },
       {
-        title: "Assignments & Fee Status",
-        detail: "Upload submissions and verify semester fee receipts.",
+        title: "Assignments & Fees",
+        detail: "Submit work and view fee receipts.",
         icon: ClipboardCheck,
       },
     ],
@@ -87,22 +99,21 @@ const ROLE_SHOWCASE: Record<UserRole, RoleShowcaseItem> = {
     portalName: "Faculty Teaching Console",
     tagline: "Record class attendance in seconds, manage coursework, and review section progress.",
     badge: "Live Roll-Call Engine",
-    accentGradient: "from-indigo-500 via-primary to-violet-500",
     icon: UserCheck,
     highlights: [
       {
-        title: "Atomic Attendance Marking",
-        detail: "Submit daily sessions with instant summary recalculation.",
+        title: "Atomic Attendance",
+        detail: "Mark daily sessions with instant sync.",
         icon: ClipboardCheck,
       },
       {
-        title: "Section Rosters & Reports",
-        detail: "Spot low-attendance students across assigned classes.",
+        title: "Class Analytics",
+        detail: "Track low-attendance trends per section.",
         icon: BarChart3,
       },
       {
-        title: "Assignments & Notices",
-        detail: "Publish tasks, review uploads, and post class notices.",
+        title: "Tasks & Notices",
+        detail: "Grade uploads and post class updates.",
         icon: CalendarClock,
       },
     ],
@@ -112,28 +123,56 @@ const ROLE_SHOWCASE: Record<UserRole, RoleShowcaseItem> = {
     label: "Administrator",
     portalName: "Institutional Command Center",
     tagline: "Govern users, academic structures, timetables, fee ledgers, and audit logs cleanly.",
-    badge: "Role-Based Access Control",
-    accentGradient: "from-amber-500 via-primary to-rose-500",
+    badge: "Role-Based Governance",
     icon: ShieldCheck,
     highlights: [
       {
-        title: "User & Role Provisioning",
-        detail: "Manage student, faculty, and admin accounts safely.",
+        title: "User Provisioning",
+        detail: "Manage student and faculty roles securely.",
         icon: ShieldCheck,
       },
       {
-        title: "Conflict-Free Timetables",
-        detail: "Detect teacher, room, and section clashes automatically.",
+        title: "Smart Timetables",
+        detail: "Detect room and teacher clashes early.",
         icon: CalendarClock,
       },
       {
-        title: "Fees, Reports & Audit Trail",
-        detail: "Record payments and review institutional compliance logs.",
+        title: "Fees & Compliance",
+        detail: "Record payments and view audit trails.",
         icon: BarChart3,
       },
     ],
   },
 };
+
+const QUICK_FESTIVAL_PREVIEW_IDS: FestivalThemeId[] = [
+  "winter-fest",
+  "sankranti",
+  "diwali-dasara",
+  "spring-ugadi",
+  "academic",
+];
+
+function getEventCountdownLabel(startIso: string): string {
+  try {
+    const start = parseISO(startIso);
+    const diff = differenceInCalendarDays(start, new Date());
+    if (diff < 0) return "Ongoing / Recent";
+    if (diff === 0) return "Happening Today";
+    if (diff === 1) return "Tomorrow";
+    return `In ${diff} days`;
+  } catch {
+    return "Upcoming";
+  }
+}
+
+function formatEventDate(startIso: string): string {
+  try {
+    return format(parseISO(startIso), "EEE, dd MMM yyyy · hh:mm a");
+  } catch {
+    return startIso;
+  }
+}
 
 export function LoginFormView() {
   const navigate = useNavigate();
@@ -145,6 +184,17 @@ export function LoginFormView() {
   const [capsLockOn, setCapsLockOn] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [greeting, setGreeting] = useState<string>("Welcome");
+  const [festivalId, setFestivalId] = useState<FestivalThemeId>(() => detectFestivalTheme().id);
+  const [activeEventIdx, setActiveEventIdx] = useState(0);
+  const [pauseCarousel, setPauseCarousel] = useState(false);
+
+  const { data: collegeEvents = [] } = useQuery<CollegeEvent[]>({
+    queryKey: ["publicCollegeEvents"],
+    queryFn: getPublicCollegeEvents,
+    staleTime: 60 * 1000,
+  });
+
+  const festival = FESTIVAL_THEMES[festivalId];
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -162,6 +212,14 @@ export function LoginFormView() {
     else if (hour < 17) setGreeting("Good afternoon");
     else setGreeting("Good evening");
   }, []);
+
+  useEffect(() => {
+    if (collegeEvents.length <= 1 || pauseCarousel) return;
+    const timer = window.setInterval(() => {
+      setActiveEventIdx((prev) => (prev + 1) % collegeEvents.length);
+    }, 5500);
+    return () => window.clearInterval(timer);
+  }, [collegeEvents.length, pauseCarousel]);
 
   useEffect(() => {
     if (user && user.isActive) {
@@ -214,31 +272,31 @@ export function LoginFormView() {
     }
   };
 
+  const safeEventIndex =
+    collegeEvents.length > 0 ? activeEventIdx % collegeEvents.length : 0;
+  const featuredEvent = collegeEvents[safeEventIndex] ?? null;
+
   return (
-    <div className="relative min-h-screen flex flex-col overflow-hidden bg-background">
-      {/* Subtle interactive ambient background scoped only to the login view */}
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
+      {/* Festival & Campus Ambient Backdrop (scoped exclusively to login view) */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
         <div
           className={cn(
-            "absolute -left-24 -top-24 h-96 w-96 rounded-full blur-3xl transition-colors duration-700",
-            activeRole === "student" && "bg-sky-500/15 dark:bg-sky-500/15",
-            activeRole === "teacher" && "bg-indigo-500/15 dark:bg-indigo-500/15",
-            activeRole === "admin" && "bg-amber-500/15 dark:bg-amber-500/15"
+            "absolute -left-28 -top-28 h-[28rem] w-[28rem] rounded-full blur-3xl transition-colors duration-700",
+            festival.orbPrimaryClass
           )}
         />
         <div
           className={cn(
-            "absolute -bottom-32 -right-24 h-[28rem] w-[28rem] rounded-full blur-3xl transition-colors duration-700",
-            activeRole === "student" && "bg-primary/10 dark:bg-primary/15",
-            activeRole === "teacher" && "bg-violet-500/10 dark:bg-violet-500/15",
-            activeRole === "admin" && "bg-primary/10 dark:bg-primary/15"
+            "absolute -bottom-32 -right-24 h-[30rem] w-[30rem] rounded-full blur-3xl transition-colors duration-700",
+            festival.orbSecondaryClass
           )}
         />
         <div
-          className="absolute inset-0 opacity-[0.03] dark:opacity-[0.04]"
+          className="absolute inset-0 opacity-[0.035] dark:opacity-[0.045]"
           style={{
             backgroundImage:
               "radial-gradient(circle at 1px 1px, currentColor 1px, transparent 0)",
@@ -247,7 +305,16 @@ export function LoginFormView() {
         />
       </div>
 
-      <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-card/85 px-4 py-3 backdrop-blur-md sm:px-6">
+      {/* Festive Top Accent Ribbon */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "h-1 w-full bg-gradient-to-r transition-all duration-700",
+          festival.topRibbonClass
+        )}
+      />
+
+      <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-3 border-b bg-card/85 px-4 py-3 backdrop-blur-md sm:px-6">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm transition-transform duration-200 hover:scale-105">
             <GraduationCap className="h-5 w-5" />
@@ -262,7 +329,16 @@ export function LoginFormView() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
+          <span
+            className={cn(
+              "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium md:inline-flex",
+              festival.pillClass
+            )}
+          >
+            <span>{festival.motif}</span>
+            <span>{festival.seasonTitle}</span>
+          </span>
           <span
             className={cn(
               "hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium sm:inline-flex",
@@ -273,7 +349,7 @@ export function LoginFormView() {
           >
             <span
               className={cn(
-                "h-1.5 w-1.5 rounded-full animate-pulse",
+                "h-1.5 w-1.5 animate-pulse rounded-full",
                 isDemoMode ? "bg-amber-500" : "bg-emerald-500"
               )}
             />
@@ -283,110 +359,254 @@ export function LoginFormView() {
         </div>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-8 sm:px-6 lg:py-10">
-        <div className="grid w-full max-w-5xl items-center gap-8 lg:grid-cols-12 lg:gap-10">
-          {/* Interactive Campus & Portal Role Explorer */}
-          <section className="space-y-6 lg:col-span-6">
-            <div className="space-y-3">
-              <div className="inline-flex items-center gap-1.5 rounded-full border bg-card/80 px-3 py-1 text-xs font-medium text-primary shadow-sm backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5" />
-                <span>{greeting} · Unified Academic Campus</span>
+      <main className="flex flex-1 items-center justify-center px-4 py-7 sm:px-6 lg:py-9">
+        <div className="grid w-full max-w-6xl items-start gap-8 lg:grid-cols-12 lg:gap-10">
+          {/* Left Showcase: Seasonal Festival Greeting + Live Campus Events + Role Explorer */}
+          <section className="space-y-5 lg:col-span-7">
+            {/* Festival Celebration Card */}
+            <div
+              className={cn(
+                "relative overflow-hidden rounded-2xl border bg-gradient-to-br p-5 shadow-card backdrop-blur-sm transition-all duration-500",
+                festival.bannerGradientClass,
+                festival.cardGlowClass
+              )}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold shadow-sm",
+                    festival.pillClass
+                  )}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>
+                    {festival.motif} {festival.greeting}
+                  </span>
+                </div>
+
+                {/* Interactive Festival Mood Switcher */}
+                <div
+                  aria-label="Preview campus festival themes"
+                  className="flex flex-wrap items-center gap-1 rounded-full border bg-card/80 p-0.5 backdrop-blur-sm"
+                >
+                  {QUICK_FESTIVAL_PREVIEW_IDS.map((id) => {
+                    const item = FESTIVAL_THEMES[id];
+                    const selected = festivalId === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setFestivalId(id)}
+                        title={item.seasonTitle}
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[11px] font-medium transition-all",
+                          selected
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        )}
+                      >
+                        <span className="mr-1">{item.motif}</span>
+                        <span className="hidden sm:inline">{item.shortLabel}</span>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-              <h1 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-                One portal for students, faculty, and administration.
+
+              <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground sm:text-3xl lg:text-4xl">
+                {greeting} — Welcome to the Unified Campus Portal.
               </h1>
-              <p className="max-w-xl text-sm leading-relaxed text-muted-foreground">
-                Explore each workspace below to preview its live tools before signing in to your
-                institutional account.
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
+                {festival.subtitle}
               </p>
             </div>
 
-            {/* Interactive Role Switcher Tabs */}
+            {/* Live Campus Events Carousel from Supabase PostgreSQL */}
             <div
-              role="tablist"
-              aria-label="Preview portal roles"
-              className="grid grid-cols-3 gap-1.5 rounded-xl border bg-muted/60 p-1 backdrop-blur-sm"
+              onMouseEnter={() => setPauseCarousel(true)}
+              onMouseLeave={() => setPauseCarousel(false)}
+              className="rounded-2xl border bg-card/90 p-4 shadow-card backdrop-blur-sm transition-all duration-300"
             >
-              {(["student", "teacher", "admin"] as const).map((role) => {
-                const item = ROLE_SHOWCASE[role];
-                const Icon = item.icon;
-                const isSelected = activeRole === role;
-                return (
-                  <button
-                    key={role}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => handleRoleTabClick(role)}
-                    className={cn(
-                      "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
-                      isSelected
-                        ? "bg-card text-foreground shadow-sm ring-1 ring-border"
-                        : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
-                    )}
-                  >
-                    <Icon className={cn("h-4 w-4", isSelected && "text-primary")} />
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Dynamic Portal Feature Card */}
-            <div className="rounded-2xl border bg-card/85 p-5 shadow-card backdrop-blur-sm transition-all duration-300">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3.5">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                    <ActiveRoleIcon className="h-5 w-5" />
+              <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+                <div className="flex items-center gap-2">
+                  <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <PartyPopper className="h-4 w-4" />
                   </div>
                   <div>
-                    <h2 className="text-sm font-semibold text-foreground">{roleInfo.portalName}</h2>
-                    <p className="text-xs text-muted-foreground">{roleInfo.badge}</p>
+                    <h2 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                      Campus Events & Celebrations
+                    </h2>
                   </div>
                 </div>
-                {isDemoMode ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const match = DEMO_ACCOUNTS.find((acct) => acct.role === activeRole);
-                      if (match) {
-                        fillDemoAccount(match.email, match.password, match.role, match.uid);
-                        toast.info(`Loaded ${itemRoleLabel(match.role)} preview credentials`);
+                {collegeEvents.length > 1 ? (
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      aria-label="Previous campus event"
+                      onClick={() =>
+                        setActiveEventIdx(
+                          (prev) => (prev - 1 + collegeEvents.length) % collegeEvents.length
+                        )
                       }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                  >
-                    <span>Load {roleInfo.label} Demo</span>
-                    <ArrowRight className="h-3 w-3" />
-                  </button>
+                      className="rounded-md border p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label="Next campus event"
+                      onClick={() =>
+                        setActiveEventIdx((prev) => (prev + 1) % collegeEvents.length)
+                      }
+                      className="rounded-md border p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 ) : null}
               </div>
 
-              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
-                {roleInfo.tagline}
-              </p>
-
-              <div className="mt-4 grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
-                {roleInfo.highlights.map((highlight) => {
-                  const HighlightIcon = highlight.icon;
-                  return (
-                    <div
-                      key={highlight.title}
-                      className="group rounded-xl border bg-background/70 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
-                    >
-                      <HighlightIcon className="mb-2 h-4 w-4 text-primary transition-transform duration-200 group-hover:scale-110" />
-                      <p className="text-xs font-semibold text-foreground">{highlight.title}</p>
-                      <p className="mt-1 text-[11px] leading-snug text-muted-foreground">
-                        {highlight.detail}
-                      </p>
+              {featuredEvent ? (
+                <div className="mt-3 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Badge variant="secondary" className="capitalize">
+                        {featuredEvent.category}
+                      </Badge>
+                      <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary">
+                        {getEventCountdownLabel(featuredEvent.startDateTime)}
+                      </span>
                     </div>
+                    {collegeEvents.length > 1 ? (
+                      <div className="flex items-center gap-1">
+                        {collegeEvents.map((evt, idx) => (
+                          <button
+                            key={evt.eventId}
+                            type="button"
+                            aria-label={`View event ${evt.title}`}
+                            onClick={() => setActiveEventIdx(idx)}
+                            className={cn(
+                              "h-1.5 rounded-full transition-all",
+                              idx === safeEventIndex
+                                ? "w-5 bg-primary"
+                                : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/60"
+                            )}
+                          />
+                        ))}
+                      </div>
+                    ) : null}
+                  </div>
+
+                  <div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {featuredEvent.title}
+                    </h3>
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      {featuredEvent.description}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-0.5 text-[11px] text-muted-foreground">
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarDays className="h-3.5 w-3.5 text-primary" />
+                      {formatEventDate(featuredEvent.startDateTime)}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin className="h-3.5 w-3.5 text-primary" />
+                      {featuredEvent.venue}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Sign in to view full department notices, cultural schedules, and academic events.
+                </p>
+              )}
+            </div>
+
+            {/* Interactive Role Switcher & Highlights */}
+            <div className="space-y-3">
+              <div
+                role="tablist"
+                aria-label="Preview portal roles"
+                className="grid grid-cols-3 gap-1.5 rounded-xl border bg-muted/60 p-1 backdrop-blur-sm"
+              >
+                {(["student", "teacher", "admin"] as const).map((role) => {
+                  const item = ROLE_SHOWCASE[role];
+                  const Icon = item.icon;
+                  const isSelected = activeRole === role;
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      onClick={() => handleRoleTabClick(role)}
+                      className={cn(
+                        "flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all duration-200",
+                        isSelected
+                          ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+                          : "text-muted-foreground hover:bg-card/50 hover:text-foreground"
+                      )}
+                    >
+                      <Icon className={cn("h-4 w-4", isSelected && "text-primary")} />
+                      <span>{item.label}</span>
+                    </button>
                   );
                 })}
               </div>
+
+              <div className="rounded-2xl border bg-card/85 p-4 shadow-card backdrop-blur-sm transition-all duration-300">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                      <ActiveRoleIcon className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-foreground">{roleInfo.portalName}</h3>
+                      <p className="text-[11px] text-muted-foreground">{roleInfo.badge}</p>
+                    </div>
+                  </div>
+                  {isDemoMode ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const match = DEMO_ACCOUNTS.find((acct) => acct.role === activeRole);
+                        if (match) {
+                          fillDemoAccount(match.email, match.password, match.role, match.uid);
+                          toast.info(`Loaded ${itemRoleLabel(match.role)} preview credentials`);
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-1 text-[11px] font-medium text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <span>Load {roleInfo.label} Demo</span>
+                      <ArrowRight className="h-3 w-3" />
+                    </button>
+                  ) : null}
+                </div>
+
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-3">
+                  {roleInfo.highlights.map((highlight) => {
+                    const HighlightIcon = highlight.icon;
+                    return (
+                      <div
+                        key={highlight.title}
+                        className="group rounded-xl border bg-background/70 p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-sm"
+                      >
+                        <HighlightIcon className="mb-1.5 h-4 w-4 text-primary transition-transform duration-200 group-hover:scale-110" />
+                        <p className="text-xs font-semibold text-foreground">{highlight.title}</p>
+                        <p className="mt-0.5 text-[11px] leading-snug text-muted-foreground">
+                          {highlight.detail}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
 
-            {/* Interactive Collapsible Help Tip */}
-            <div className="rounded-xl border bg-card/60 px-4 py-2.5 text-xs backdrop-blur-sm">
+            {/* Interactive Help Accordion */}
+            <div className="rounded-xl border bg-card/65 px-4 py-2.5 text-xs backdrop-blur-sm">
               <button
                 type="button"
                 onClick={() => setHelpOpen((prev) => !prev)}
@@ -407,31 +627,39 @@ export function LoginFormView() {
               {helpOpen ? (
                 <ul className="mt-2.5 space-y-1.5 border-t pt-2.5 text-[11px] leading-relaxed text-muted-foreground">
                   <li>
-                    • Use your institutional <code>@gecmh.ac.in</code> email provisioned by the
-                    college office.
+                    • Sign in with your institutional <code>@gecmh.ac.in</code> account email.
                   </li>
                   <li>
-                    • Your portal view is routed automatically according to your verified role claim.
+                    • Your workspace routes automatically based on your verified PostgreSQL role.
                   </li>
                   <li>
-                    • Need a reset? Select <strong>Forgot password?</strong> on the sign-in card.
+                    • Need a reset? Use <strong>Forgot password?</strong> on the sign-in card.
                   </li>
                 </ul>
               ) : null}
             </div>
           </section>
 
-          {/* Interactive Sign-In Form Column */}
-          <section className="mx-auto w-full max-w-md space-y-4 lg:col-span-6">
-            <Card className="overflow-hidden border bg-card/95 shadow-elevated backdrop-blur-md">
+          {/* Right Column: Glassmorphic Sign-In Card */}
+          <section className="mx-auto w-full max-w-md space-y-4 lg:col-span-5">
+            <Card
+              className={cn(
+                "overflow-hidden border bg-card/95 shadow-elevated backdrop-blur-md transition-all duration-500",
+                festival.cardGlowClass
+              )}
+            >
               <div
                 aria-hidden="true"
                 className={cn(
-                  "h-1.5 w-full bg-gradient-to-r transition-all duration-500",
-                  roleInfo.accentGradient
+                  "h-1.5 w-full bg-gradient-to-r transition-all duration-700",
+                  festival.topRibbonClass
                 )}
               />
-              <CardHeader className="space-y-1 text-center pb-4">
+              <CardHeader className="space-y-1.5 pb-4 text-center">
+                <div className="mx-auto mb-1 inline-flex items-center gap-1.5 rounded-full border bg-muted/60 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
+                  <span>{festival.motif}</span>
+                  <span>{collegeSettings.shortName} Portal</span>
+                </div>
                 <CardTitle className="text-xl">Institutional Portal Sign In</CardTitle>
                 <CardDescription>
                   Access your Student, Faculty, or Administrator dashboard
@@ -442,7 +670,7 @@ export function LoginFormView() {
                 {serverError ? (
                   <div
                     role="alert"
-                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive animate-in fade-in-0 slide-in-from-top-1 duration-200"
+                    className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-xs text-destructive"
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{serverError}</span>
@@ -460,7 +688,7 @@ export function LoginFormView() {
                         </span>
                       ) : null}
                     </div>
-                    <div className="relative group">
+                    <div className="group relative">
                       <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
                       <Input
                         id="email"
@@ -509,7 +737,7 @@ export function LoginFormView() {
                         Forgot password?
                       </Link>
                     </div>
-                    <div className="relative group">
+                    <div className="group relative">
                       <Lock className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-muted-foreground transition-colors group-focus-within:text-primary" />
                       <Input
                         id="password"
