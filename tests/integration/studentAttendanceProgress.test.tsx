@@ -15,3 +15,4 @@ describe("AttendanceProgress component", () => {
     expect(screen.getByText("No classes yet")).toBeInTheDocument();
   });
 });
+
