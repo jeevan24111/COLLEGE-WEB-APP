@@ -357,7 +357,7 @@ BEGIN
       updated_at = NOW()
   WHERE fee_id = p_fee_id;
 
-  v_tx_id := 'ftx-' || encode(gen_random_bytes(8), 'hex');
+  v_tx_id := 'ftx-' || encode(extensions.gen_random_bytes(8), 'hex');
   INSERT INTO public.fee_transactions (
     transaction_id, fee_id, student_id, student_uid, amount, payment_mode,
     recorded_by, receipt_reference, notes
