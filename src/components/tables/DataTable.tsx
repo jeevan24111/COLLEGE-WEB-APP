@@ -82,9 +82,9 @@ export function DataTable<TData, TValue>({
       {table.getRowModel().rows.length === 0 ? (
         <EmptyState title={emptyTitle} description={emptyDescription} />
       ) : (
-        <div className="overflow-x-auto rounded-lg border bg-card shadow-card">
+        <div className="overflow-x-auto rounded-xl border border-border/85 bg-card shadow-card">
           <table className="w-full border-collapse text-left text-sm">
-            <thead className="border-b bg-muted/50 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <thead className="border-b border-border/80 bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               {table.getHeaderGroups().map((headerGroup) => (
                 <tr key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
