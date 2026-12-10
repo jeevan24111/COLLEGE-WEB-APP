@@ -1,8 +1,12 @@
-import { collection, doc, getDocs, query, setDoc, where } from "firebase/firestore";
-import { httpsCallable } from "firebase/functions";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso, randomId } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  isUsingDemoAdapter,
+  mapRowToDomain,
+  nowIso,
+  randomId,
+  upsertTableRow,
+} from "@/services/shared/helpers";
 import type { FeeRecord, FeeTransaction, StudentRecord, UserProfile } from "@/types/domain";
 
 export async function getFees(studentUid?: string): Promise<FeeRecord[]> {
@@ -10,12 +14,20 @@ export async function getFees(studentUid?: string): Promise<FeeRecord[]> {
     const list = getDemoState().fees;
     return studentUid ? list.filter((f) => f.studentUid === studentUid) : list;
   }
-  const services = getFirebaseServices()!;
-  const q = studentUid
-    ? query(collection(services.db, "fees"), where("studentUid", "==", studentUid))
-    : collection(services.db, "fees");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as FeeRecord);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("fees").select("*");
+  if (studentUid) query = query.eq("student_uid", studentUid);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => {
+    const mapped = mapRowToDomain<FeeRecord>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      totalAmount: Number(mapped.totalAmount),
+      paidAmount: Number(mapped.paidAmount),
+      balanceAmount: Number(mapped.balanceAmount),
+    };
+  });
 }
 
 export async function getFeeTransactions(studentUid?: string): Promise<FeeTransaction[]> {
@@ -23,12 +35,18 @@ export async function getFeeTransactions(studentUid?: string): Promise<FeeTransa
     const list = getDemoState().feeTransactions;
     return studentUid ? list.filter((t) => t.studentUid === studentUid) : list;
   }
-  const services = getFirebaseServices()!;
-  const q = studentUid
-    ? query(collection(services.db, "feeTransactions"), where("studentUid", "==", studentUid))
-    : collection(services.db, "feeTransactions");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as FeeTransaction);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("fee_transactions").select("*").order("recorded_at", { ascending: false });
+  if (studentUid) query = query.eq("student_uid", studentUid);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => {
+    const mapped = mapRowToDomain<FeeTransaction>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      amount: Number(mapped.amount),
+    };
+  });
 }
 
 export async function createFeeRecord(
@@ -78,9 +96,11 @@ export async function createFeeRecord(
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "fees", feeId), record);
-  return record;
+  return upsertTableRow<FeeRecord>(
+    "fees",
+    record as unknown as Record<string, unknown>,
+    "fee_id"
+  );
 }
 
 export async function recordOfflineFeePayment(
@@ -151,7 +171,13 @@ export async function recordOfflineFeePayment(
     return;
   }
 
-  const services = getFirebaseServices()!;
-  const fn = httpsCallable(services.functions, "recordOfflineFeePayment");
-  await fn(input);
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase.rpc("record_offline_fee_payment", {
+    p_fee_id: input.feeId,
+    p_amount: input.amount,
+    p_payment_mode: input.paymentMode,
+    p_receipt_reference: input.receiptReference,
+    p_notes: input.notes ?? "",
+  });
+  if (error) throw new Error(error.message);
 }
