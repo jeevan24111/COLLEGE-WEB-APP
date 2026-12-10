@@ -26,3 +26,4 @@ describe("role-based permission model", () => {
     expect(canAccessRoutePrefix("admin", "/admin/dashboard")).toBe(true);
   });
 });
+
