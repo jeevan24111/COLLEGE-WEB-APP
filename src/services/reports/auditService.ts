@@ -1,16 +1,18 @@
-import { collection, getDocs, limit, orderBy, query } from "firebase/firestore";
 import { getDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import { isUsingDemoAdapter, mapRowToDomain } from "@/services/shared/helpers";
 import type { AuditLog } from "@/types/domain";
 
 export async function getAuditLogs(): Promise<AuditLog[]> {
   if (isUsingDemoAdapter()) {
     return [...getDemoState().auditLogs].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
-  const services = getFirebaseServices()!;
-  const snap = await getDocs(
-    query(collection(services.db, "auditLogs"), orderBy("createdAt", "desc"), limit(100))
-  );
-  return snap.docs.map((d) => d.data() as AuditLog);
+  const supabase = getSupabaseClient()!;
+  const { data, error } = await supabase
+    .from("audit_logs")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<AuditLog>(row as Record<string, unknown>));
 }
