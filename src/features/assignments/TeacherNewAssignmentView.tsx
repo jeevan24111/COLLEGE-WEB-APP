@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -27,7 +25,7 @@ type FormValues = z.infer<typeof assignmentSchema>;
 export function TeacherNewAssignmentView() {
   const { user } = useAuth();
   const uid = user?.uid ?? "";
-  const router = useRouter();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [files, setFiles] = useState<File[]>([]);
 
@@ -92,7 +90,7 @@ export function TeacherNewAssignmentView() {
 
       await queryClient.invalidateQueries({ queryKey: ["assignments"] });
       toast.success("Assignment created and students notified.");
-      router.push("/teacher/assignments");
+      navigate("/teacher/assignments");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to create assignment.");
     }
@@ -180,7 +178,7 @@ export function TeacherNewAssignmentView() {
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Publishing…" : "Publish Assignment"}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>
+              <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                 Cancel
               </Button>
             </div>
