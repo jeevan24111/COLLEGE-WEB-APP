@@ -1,5 +1,3 @@
-"use client";
-
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -8,12 +6,7 @@ import { toast } from "sonner";
 import { BellRing, KeyRound, UserCheck } from "lucide-react";
 import { profileUpdateSchema } from "@/schemas";
 import { useAuth } from "@/features/auth/AuthContext";
-import {
-  requestPasswordReset,
-  updateNotificationPreferences,
-  updateOwnProfile,
-} from "@/services/collegeService";
-import { registerWebPushToken } from "@/lib/firebase/messaging";
+import { updateNotificationPreferences, updateOwnProfile, requestPasswordReset } from "@/services/collegeService";
 import { PageHeader } from "@/components/common/PageHeader";
 import { RoleBadge } from "@/components/common/RoleBadge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
@@ -81,10 +74,16 @@ export function ProfileAndSettingsView({
   };
 
   const handleEnableBrowserPush = async () => {
-    const res = await registerWebPushToken(user.uid);
-    setPushStatusMsg(res.message);
-    if (res.ok) {
+    if (typeof window === "undefined" || !("Notification" in window)) {
+      setPushStatusMsg("This browser does not support native push notifications.");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission === "granted") {
+      setPushStatusMsg("Browser notifications enabled via Supabase Realtime alerts.");
       await handleTogglePref("push", true);
+    } else {
+      setPushStatusMsg("Browser notification permission was denied.");
     }
   };
 
@@ -184,7 +183,7 @@ export function ProfileAndSettingsView({
                 <div>
                   <p className="text-sm font-medium">Password Reset</p>
                   <p className="text-xs text-muted-foreground">
-                    Send a Firebase Authentication reset link to {user.email}
+                    Send a Supabase Auth password reset link to {user.email}
                   </p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={handlePasswordReset}>
@@ -199,7 +198,7 @@ export function ProfileAndSettingsView({
             <CardHeader>
               <CardTitle>Notification Preferences</CardTitle>
               <CardDescription>
-                Control in-app and browser push notifications (FCM)
+                Control in-app and browser alert notifications
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
