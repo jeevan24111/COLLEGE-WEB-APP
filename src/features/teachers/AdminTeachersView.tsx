@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useAcademicReferences } from "@/hooks/useCollegeData";
@@ -54,10 +52,10 @@ export function AdminTeachersView() {
         actions={
           <div className="flex gap-2">
             <Button asChild size="sm" variant="outline">
-              <Link href="/admin/teacher-assignments">Assign Classes</Link>
+              <Link to="/admin/teacher-assignments">Assign Classes</Link>
             </Button>
             <Button asChild size="sm">
-              <Link href="/admin/users">Add Teacher</Link>
+              <Link to="/admin/users">Add Teacher</Link>
             </Button>
           </div>
         }
