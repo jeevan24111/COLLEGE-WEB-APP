@@ -1,7 +1,12 @@
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso, randomId } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  isUsingDemoAdapter,
+  mapRowToDomain,
+  nowIso,
+  randomId,
+  upsertTableRow,
+} from "@/services/shared/helpers";
 import type { Examination, ResultRecord, UserProfile } from "@/types/domain";
 
 export async function getExaminations(semesterId?: string): Promise<Examination[]> {
@@ -9,12 +14,12 @@ export async function getExaminations(semesterId?: string): Promise<Examination[
     const list = getDemoState().examinations;
     return semesterId ? list.filter((e) => e.semesterId === semesterId) : list;
   }
-  const services = getFirebaseServices()!;
-  const q = semesterId
-    ? query(collection(services.db, "examinations"), where("semesterId", "==", semesterId))
-    : collection(services.db, "examinations");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as Examination);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("examinations").select("*");
+  if (semesterId) query = query.eq("semester_id", semesterId);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<Examination>(row as Record<string, unknown>));
 }
 
 export async function createExamination(
@@ -62,9 +67,11 @@ export async function createExamination(
     return record;
   }
 
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "examinations", examId), record);
-  return record;
+  return upsertTableRow<Examination>(
+    "examinations",
+    record as unknown as Record<string, unknown>,
+    "exam_id"
+  );
 }
 
 export async function updateExaminationStatus(
@@ -80,8 +87,12 @@ export async function updateExaminationStatus(
     });
     return;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "examinations", examId), { status, updatedAt: serverTimestamp() });
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("examinations")
+    .update({ status, updated_at: nowIso() })
+    .eq("exam_id", examId);
+  if (error) throw new Error(error.message);
 }
 
 export async function getResults(filter?: {
@@ -94,15 +105,20 @@ export async function getResults(filter?: {
     if (filter?.publishedOnly) list = list.filter((r) => r.isPublished);
     return list;
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.studentUid) constraints.push(where("studentUid", "==", filter.studentUid));
-  if (filter?.publishedOnly) constraints.push(where("isPublished", "==", true));
-  const q = constraints.length
-    ? query(collection(services.db, "results"), ...constraints)
-    : collection(services.db, "results");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as ResultRecord);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("results").select("*");
+  if (filter?.studentUid) query = query.eq("student_uid", filter.studentUid);
+  if (filter?.publishedOnly) query = query.eq("is_published", true);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => {
+    const mapped = mapRowToDomain<ResultRecord>(row as Record<string, unknown>);
+    return {
+      ...mapped,
+      marksObtained: Number(mapped.marksObtained),
+      maxMarks: Number(mapped.maxMarks),
+    };
+  });
 }
 
 export async function saveResultRecord(
@@ -139,9 +155,12 @@ export async function saveResultRecord(
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "results", resultId), record);
-  return record;
+
+  return upsertTableRow<ResultRecord>(
+    "results",
+    record as unknown as Record<string, unknown>,
+    "result_id"
+  );
 }
 
 export async function publishResultRecord(resultId: string, actor: UserProfile): Promise<void> {
@@ -167,11 +186,16 @@ export async function publishResultRecord(resultId: string, actor: UserProfile):
     });
     return;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "results", resultId), {
-    isPublished: true,
-    publishedAt: serverTimestamp(),
-    publishedBy: actor.uid,
-    updatedAt: serverTimestamp(),
-  });
+  const supabase = getSupabaseClient()!;
+  const now = nowIso();
+  const { error } = await supabase
+    .from("results")
+    .update({
+      is_published: true,
+      published_at: now,
+      published_by: actor.uid,
+      updated_at: now,
+    })
+    .eq("result_id", resultId);
+  if (error) throw new Error(error.message);
 }
