@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { Bell, CheckCheck, ExternalLink } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDistanceToNow } from "date-fns";
@@ -97,7 +95,7 @@ export function NotificationList() {
                 {item.targetRoute ? (
                   <Button asChild variant="outline" size="sm">
                     <Link
-                      href={item.targetRoute}
+                      to={item.targetRoute}
                       onClick={() => !item.isRead && handleMarkRead(item.notificationId, true)}
                     >
                       Open
