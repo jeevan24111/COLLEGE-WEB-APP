@@ -255,3 +255,4 @@ export const correctAttendanceRecord = onCall(async (request) => {
 
   return { attendanceId, oldStatus, newStatus };
 });
+
