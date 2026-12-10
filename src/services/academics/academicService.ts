@@ -1,12 +1,13 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { DEFAULT_COLLEGE_SETTINGS } from "@/config/college";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
+import { getSupabaseClient } from "@/lib/supabase/client";
 import {
   isUsingDemoAdapter,
+  mapRowToDomain,
   nowIso,
   randomId,
-  readCollectionAll,
+  readTableAll,
+  upsertTableRow,
 } from "@/services/shared/helpers";
 import type {
   AcademicYear,
@@ -23,12 +24,16 @@ export async function getCollegeSettings(): Promise<CollegeSettings> {
   if (isUsingDemoAdapter()) {
     return getDemoState().collegeSettings;
   }
-  const services = getFirebaseServices();
-  if (!services) return DEFAULT_COLLEGE_SETTINGS;
+  const supabase = getSupabaseClient();
+  if (!supabase) return DEFAULT_COLLEGE_SETTINGS;
   try {
-    const snap = await getDoc(doc(services.db, "collegeSettings", "main"));
-    if (!snap.exists()) return DEFAULT_COLLEGE_SETTINGS;
-    return snap.data() as CollegeSettings;
+    const { data, error } = await supabase
+      .from("college_settings")
+      .select("*")
+      .eq("setting_id", "main")
+      .maybeSingle();
+    if (error || !data) return DEFAULT_COLLEGE_SETTINGS;
+    return mapRowToDomain<CollegeSettings>(data as Record<string, unknown>);
   } catch {
     return DEFAULT_COLLEGE_SETTINGS;
   }
@@ -54,7 +59,7 @@ export async function updateCollegeSettings(
         actorEmail: actor.email,
         actorRole: actor.role,
         action: "UPDATE_COLLEGE_SETTINGS",
-        resourceType: "collegeSettings",
+        resourceType: "college_settings",
         resourceId: "main",
         afterSummary: updates as Record<string, unknown>,
         createdAt: nowIso(),
@@ -64,23 +69,21 @@ export async function updateCollegeSettings(
     return updated;
   }
 
-  const services = getFirebaseServices()!;
-  await setDoc(
-    doc(services.db, "collegeSettings", "main"),
+  return upsertTableRow<CollegeSettings>(
+    "college_settings",
     {
       ...updates,
       settingId: "main",
-      updatedAt: serverTimestamp(),
+      updatedAt: nowIso(),
       updatedBy: actor.uid,
     },
-    { merge: true }
+    "setting_id"
   );
-  return getCollegeSettings();
 }
 
 export async function getDepartments(): Promise<Department[]> {
   if (isUsingDemoAdapter()) return getDemoState().departments;
-  return readCollectionAll<Department>("departments");
+  return readTableAll<Department>("departments");
 }
 
 export async function saveDepartment(input: {
@@ -110,14 +113,12 @@ export async function saveDepartment(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "departments", id), record, { merge: true });
-  return record;
+  return upsertTableRow<Department>("departments", record as unknown as Record<string, unknown>, "department_id");
 }
 
 export async function getCourses(): Promise<Course[]> {
   if (isUsingDemoAdapter()) return getDemoState().courses;
-  return readCollectionAll<Course>("courses");
+  return readTableAll<Course>("courses");
 }
 
 export async function saveCourse(input: {
@@ -148,14 +149,12 @@ export async function saveCourse(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "courses", id), record, { merge: true });
-  return record;
+  return upsertTableRow<Course>("courses", record as unknown as Record<string, unknown>, "course_id");
 }
 
 export async function getAcademicYears(): Promise<AcademicYear[]> {
   if (isUsingDemoAdapter()) return getDemoState().academicYears;
-  return readCollectionAll<AcademicYear>("academicYears");
+  return readTableAll<AcademicYear>("academic_years");
 }
 
 export async function saveAcademicYear(input: {
@@ -189,14 +188,18 @@ export async function saveAcademicYear(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "academicYears", id), record, { merge: true });
-  return record;
+  if (input.isCurrent) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.from("academic_years").update({ is_current: false }).neq("academic_year_id", id);
+    }
+  }
+  return upsertTableRow<AcademicYear>("academic_years", record as unknown as Record<string, unknown>, "academic_year_id");
 }
 
 export async function getSemesters(): Promise<Semester[]> {
   if (isUsingDemoAdapter()) return getDemoState().semesters;
-  return readCollectionAll<Semester>("semesters");
+  return readTableAll<Semester>("semesters");
 }
 
 export async function saveSemester(input: {
@@ -229,14 +232,12 @@ export async function saveSemester(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "semesters", id), record, { merge: true });
-  return record;
+  return upsertTableRow<Semester>("semesters", record as unknown as Record<string, unknown>, "semester_id");
 }
 
 export async function getSections(): Promise<Section[]> {
   if (isUsingDemoAdapter()) return getDemoState().sections;
-  return readCollectionAll<Section>("sections");
+  return readTableAll<Section>("sections");
 }
 
 export async function saveSection(input: {
@@ -271,14 +272,12 @@ export async function saveSection(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "sections", id), record, { merge: true });
-  return record;
+  return upsertTableRow<Section>("sections", record as unknown as Record<string, unknown>, "section_id");
 }
 
 export async function getSubjects(): Promise<Subject[]> {
   if (isUsingDemoAdapter()) return getDemoState().subjects;
-  return readCollectionAll<Subject>("subjects");
+  return readTableAll<Subject>("subjects");
 }
 
 export async function saveSubject(input: {
@@ -313,7 +312,5 @@ export async function saveSubject(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "subjects", id), record, { merge: true });
-  return record;
+  return upsertTableRow<Subject>("subjects", record as unknown as Record<string, unknown>, "subject_id");
 }
