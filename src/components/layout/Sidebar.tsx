@@ -1,7 +1,4 @@
-"use client";
-
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link, useLocation } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import { cn } from "@/lib/utils/cn";
 import { Button } from "@/components/ui/button";
@@ -25,7 +22,7 @@ export function Sidebar({
   onToggleCollapse,
   onCloseMobile,
 }: SidebarProps) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   const navItems = NAV_BY_ROLE[role];
 
   const renderLinks = (isCollapsed: boolean, onNavigate?: () => void) => (
@@ -38,7 +35,7 @@ export function Sidebar({
         return (
           <Link
             key={item.href}
-            href={item.href}
+            to={item.href}
             onClick={onNavigate}
             title={isCollapsed ? item.label : undefined}
             className={cn(
@@ -67,7 +64,7 @@ export function Sidebar({
       >
         <div className="flex h-16 items-center justify-between border-b px-3">
           {!collapsed ? (
-            <Link href={`/${role}/dashboard`} className="flex items-center gap-2.5 overflow-hidden">
+            <Link to={`/${role}/dashboard`} className="flex items-center gap-2.5 overflow-hidden">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground font-bold text-xs">
                 GEC
               </div>
