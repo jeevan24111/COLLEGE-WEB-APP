@@ -1,39 +1,33 @@
-# Firestore Database Schema & Indexing
+# Database Schema (Supabase PostgreSQL)
 
-All credentials are managed exclusively by **Firebase Authentication**. No passwords are stored in Firestore.
+All application data is stored in **Supabase PostgreSQL** (`public` schema), defined in `supabase/migrations/001_schema.sql`, protected by Row Level Security in `002_rls_policies.sql`, and automated by PL/pgSQL RPCs and triggers in `003_functions_and_triggers.sql`.
 
-## Collections Overview
+## Core Tables
 
-| Collection | Document ID Strategy | Key Fields | Access Policy |
+| Table | Primary Key | Foreign Keys / Key Columns | Purpose |
 | --- | --- | --- | --- |
-| `users` | Firebase Auth `uid` | `uid`, `displayName`, `email`, `role`, `phone`, `isActive`, `notificationPreferences`, `createdAt`, `updatedAt` | Owner or Admin read; Function create; Owner limited profile fields update |
-| `students` | `uid` | `studentId`, `uid`, `usn`, `displayName`, `email`, `departmentId`, `courseId`, `academicYearId`, `semesterId`, `sectionId`, `admissionYear`, `status` | Admin; Student (own); Teacher (assigned section via `teacherSections`) |
-| `teachers` | `uid` | `teacherId`, `uid`, `employeeId`, `displayName`, `email`, `departmentId`, `assignedSubjectIds`, `status` | Active users read; Admin write |
-| `departments`, `courses`, `academicYears`, `semesters`, `sections`, `subjects` | Stable slug or generated ID | Institutional codes, names, hierarchy refs, `status` | Active users read; Admin write |
-| `teacherAssignments` | `${teacherUid}_${sectionId}_${subjectId}` | `teacherId`, `teacherUid`, `subjectId`, `academicYearId`, `semesterId`, `sectionId` | Active users read; Admin write |
-| `teacherSections` | `${teacherUid}_${sectionId}` | `teacherUid`, `sectionId` | Rules helper lookup for section-level student read |
-| `timetables` | Generated slot ID | `sectionId`, `dayOfWeek`, `startTime`, `endTime`, `subjectId`, `teacherId`, `room`, `status`, `isCancelled` | Active users read; Admin write |
-| `classSessions` | `${sectionId}_${subjectId}_${date}_${HHmm}` | `sessionId`, `subjectId`, `sectionId`, `teacherUid`, `date`, `presentCount`, `absentCount` | Admin; Teacher (owner); Student (same section) |
-| `attendance` | `${sessionId}_${studentId}` | `attendanceId`, `sessionId`, `studentId`, `studentUid`, `subjectId`, `sectionId`, `date`, `status`, `markedBy`, `correctionReason` | Admin; Student (own); Teacher (assigned); Writes via Cloud Function only |
-| `attendanceSummaries` | `${studentId}_${subjectId}` | `attendedClasses`, `totalClasses`, `percentage`, `threshold`, `isShortage` | Admin; Student (own); Teacher (assigned); Writes via Cloud Function only |
-| `examinations` | Generated ID | `title`, `examType`, `subjectId`, `semesterId`, `sectionId`, `examDate`, `startTime`, `endTime`, `venue`, `status` | Active users read; Admin write |
-| `results` | Generated ID | `studentUid`, `subjectId`, `semesterId`, `marksObtained`, `maxMarks`, `grade`, `resultStatus`, `isPublished` | Admin; Student (own AND `isPublished == true`) |
-| `notices` | Generated ID | `title`, `description`, `category`, `targetType`, `targetIds`, `postedBy`, `publishedAt`, `status` | Active users read; Admin or Teacher (`section`/`subject` scope) write |
-| `assignments` | Generated ID | `subjectId`, `teacherUid`, `sectionId`, `title`, `dueDate`, `allowSubmission`, `attachmentRefs` | Active users read; Assigned Teacher or Admin write |
-| `assignmentSubmissions` | `${assignmentId}_${studentId}` | `assignmentId`, `studentUid`, `submittedAt`, `fileRefs`, `textResponse`, `status`, `marks`, `feedback`, `marksReleased` | Admin; Student (own, cannot edit marks); Assignment Teacher (can grade) |
-| `fees` | Generated ID | `studentUid`, `academicYearId`, `totalAmount`, `paidAmount`, `balanceAmount`, `dueDate`, `status` | Admin; Student (own read only) |
-| `feeTransactions` | Auto ID | `feeId`, `studentUid`, `amount`, `paymentMode`, `receiptReference`, `recordedBy`, `recordedAt` | Admin; Student (own read only); Immutable |
-| `events` | Generated ID | `title`, `venue`, `startDateTime`, `endDateTime`, `category`, `targetType`, `status` | Active users read; Admin write |
-| `notifications` | `${sourceEventId}_${uid}` | `recipientUid`, `title`, `message`, `type`, `targetRoute`, `isRead`, `readAt`, `createdAt` | Recipient read & mark-read; Cloud Functions create only |
-| `deviceTokens` | `${uid}_${suffix}` | `uid`, `token`, `platform`, `isActive`, `updatedAt` | Owner read/write |
-| `auditLogs` | Auto ID | `actorUid`, `actorRole`, `action`, `resourceType`, `resourceId`, `beforeSummary`, `afterSummary`, `reason`, `createdAt` | Admin read only; Cloud Functions create only |
-| `collegeSettings` | `main` | `collegeName`, `shortName`, `address`, `attendanceThreshold`, `timezone`, `dateFormat`, `notificationsEnabled` | Public read (branding on login); Admin write |
-
-## Denormalization Strategy
-Firestore does not support SQL joins. To keep dashboards fast and avoid fetching entire collections:
-- `attendanceSummaries` stores pre-aggregated `attendedClasses`, `totalClasses`, and `percentage` per student-subject, updated transactionally whenever attendance is marked or corrected.
-- `timetables`, `assignments`, `results`, and `fees` denormalize display fields (`subjectCode`, `subjectName`, `teacherName`, `usn`, `studentName`) so lists render in a single indexed query.
-
-## Backup & Recovery
-Schedule automated Firestore managed exports using Google Cloud Scheduler + `gcloud firestore export gs://<backup-bucket>` and maintain point-in-time recovery (PITR) on production Firestore databases.
-
+| `college_settings` | `setting_id` (`'main'`) | `attendance_threshold`, `current_academic_year_id` | Institutional configuration singleton |
+| `departments` | `department_id` | `code` (UNIQUE), `hod_name`, `status` | Academic departments |
+| `courses` | `course_id` | `department_id -> departments` | Degree programs |
+| `academic_years` | `academic_year_id` | `label` (UNIQUE), `is_current` | Academic year calendar |
+| `semesters` | `semester_id` | `academic_year_id`, `course_id`, `number` | Course semesters |
+| `sections` | `section_id` | `department_id`, `course_id`, `semester_id`, `academic_year_id` | Student class sections |
+| `subjects` | `subject_id` | `subject_code` (UNIQUE), `department_id`, `course_id`, `semester_id` | Course subjects & credits |
+| `users` | `uid` (`REFERENCES auth.users`) | `email` (UNIQUE), `role` (`student` \| `teacher` \| `admin`), `is_active` | Base identity & notification preferences |
+| `students` | `student_id` | `uid -> users`, `usn` (UNIQUE), `section_id`, `semester_id` | Student academic enrollment |
+| `teachers` | `teacher_id` | `uid -> users`, `employee_id` (UNIQUE), `assigned_subject_ids` | Faculty profile & assigned subjects |
+| `teacher_assignments` | `assignment_id` | `teacher_id`, `teacher_uid`, `subject_id`, `section_id` | Teaching scope enforcement |
+| `timetables` | `slot_id` | `section_id`, `subject_id`, `teacher_id`, `day_of_week`, `start_time`, `end_time` | Weekly class schedule |
+| `class_sessions` | `session_id` | `subject_id`, `section_id`, `teacher_uid`, `date` | Idempotent session headers |
+| `attendance` | `attendance_id` | `session_id -> class_sessions`, `student_id`, `subject_id`, `status` | Per-student attendance records |
+| `attendance_summaries` | `summary_id` | `student_id`, `subject_id`, `percentage`, `is_shortage` | Aggregated subject attendance percentages |
+| `examinations` | `exam_id` | `subject_id`, `semester_id`, `section_id`, `exam_date` | Exam timetable & venues |
+| `results` | `result_id` | `student_id`, `subject_id`, `marks_obtained`, `is_published` | Subject marks & publication state |
+| `notices` | `notice_id` | `posted_by`, `target_type`, `target_ids`, `attachment_refs` | Targeted institutional notices |
+| `assignments` | `assignment_id` | `subject_id`, `section_id`, `teacher_uid`, `due_date` | Coursework assignments |
+| `assignment_submissions` | `submission_id` | `assignment_id`, `student_id`, `file_refs`, `marks_released` | Student submissions & grades |
+| `fees` | `fee_id` | `student_id`, `total_amount`, `paid_amount`, `balance_amount`, `status` | Fee obligations |
+| `fee_transactions` | `transaction_id` | `fee_id -> fees`, `amount`, `payment_mode`, `receipt_reference` | Offline payment receipts |
+| `events` | `event_id` | `created_by`, `start_date_time`, `end_date_time` | Campus events |
+| `notifications` | `notification_id` | `recipient_uid`, `type`, `target_route`, `is_read` | In-app notification inbox |
+| `audit_logs` | `log_id` | `actor_uid`, `action`, `before_summary`, `after_summary` | Immutable compliance trail |
