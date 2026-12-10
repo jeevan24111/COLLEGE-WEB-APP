@@ -151,8 +151,8 @@ CREATE POLICY "users_update_self" ON public.users
   USING ((select auth.uid()) = uid AND public.is_active_user())
   WITH CHECK (
     (select auth.uid()) = uid
-    AND role = (SELECT u.role FROM public.users u WHERE u.uid = (select auth.uid()))
-    AND is_active = (SELECT u.is_active FROM public.users u WHERE u.uid = (select auth.uid()))
+    AND role = public.current_user_role()
+    AND is_active = public.is_active_user()
   );
 CREATE POLICY "users_admin_all" ON public.users
   FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
