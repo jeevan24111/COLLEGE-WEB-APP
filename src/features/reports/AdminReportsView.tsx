@@ -1,5 +1,3 @@
-"use client";
-
 import { useQuery } from "@tanstack/react-query";
 import { Download, Printer } from "lucide-react";
 import { getAttendanceSummaries } from "@/services/attendance/attendanceService";
