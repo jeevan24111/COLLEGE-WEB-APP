@@ -14,3 +14,4 @@ export function RoleBadge({ role }: { role: UserRole }) {
   const cfg = ROLE_CONFIG[role];
   return <Badge variant={cfg.variant}>{cfg.label}</Badge>;
 }
+
