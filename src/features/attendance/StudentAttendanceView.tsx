@@ -1,6 +1,4 @@
-"use client";
-
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { AlertCircle, ArrowRight, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -115,7 +113,7 @@ export function StudentAttendanceView() {
                     </p>
                   ) : null}
                   <Button asChild variant="outline" size="sm" className="w-full">
-                    <Link href={`/student/attendance/${sub.subjectId}`}>
+                    <Link to={`/student/attendance/${sub.subjectId}`}>
                       View Date-Wise History
                       <ArrowRight className="h-4 w-4" />
                     </Link>
