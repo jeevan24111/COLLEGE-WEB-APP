@@ -20,7 +20,9 @@ Backend / Data Layer (Firebase Web SDK + Cloud Functions + Firestore/Storage Rul
 4. Client services validate inputs with Zod (`src/schemas/index.ts`), query indexed Firestore collections, and invoke trusted Cloud Functions (`provisionUserAccount`, `updateUserStatusOrRole`, `submitAttendanceSession`, `correctAttendanceRecord`, `recordOfflineFeePayment`).
 5. Firestore triggers (`onNoticeCreated`, `onAssignmentCreated`, `onExaminationPublished`, `onResultPublished`, `onEventCreated`) persist durable `notifications` documents and send non-sensitive Web Push messages via FCM.
 
-## Service Contracts (`src/services/collegeService.ts` & `functions/src/`)
+## Service Modules (`src/services/*` & `functions/src/*`)
+
+Client services are organized into focused domain folders (`src/services/auth/`, `users/`, `academics/`, `timetable/`, `attendance/`, `examinations/`, `notices/`, `assignments/`, `fees/`, `notifications/`, `reports/`, `shared/`), re-exported through `src/services/collegeService.ts`:
 
 | Module | Execution | Auth & Role | Notes |
 | --- | --- | --- | --- |
