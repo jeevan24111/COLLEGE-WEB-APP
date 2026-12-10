@@ -1,7 +1,5 @@
-"use client";
-
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { CheckCheck, ClipboardCheck, UserCheck, UserX } from "lucide-react";
@@ -23,7 +21,7 @@ function MarkAttendanceContent() {
   const { user } = useAuth();
   const uid = user?.uid ?? "";
   const queryClient = useQueryClient();
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const { assigned } = useTeacherScope(uid);
 
