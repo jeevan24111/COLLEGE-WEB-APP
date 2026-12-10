@@ -1,7 +1,5 @@
-"use client";
-
 import { useState } from "react";
-import Link from "next/link";
+import { Link } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -54,7 +52,7 @@ export function ForgotPasswordView() {
                 If an active account exists for that address, password reset instructions have been sent.
               </p>
               <Button asChild variant="outline" className="w-full">
-                <Link href="/login">Return to Sign In</Link>
+                <Link to="/login">Return to Sign In</Link>
               </Button>
             </div>
           ) : (
@@ -82,7 +80,7 @@ export function ForgotPasswordView() {
               </Button>
 
               <Button asChild variant="ghost" className="w-full">
-                <Link href="/login">
+                <Link to="/login">
                   <ArrowLeft className="h-4 w-4" />
                   Back to Sign In
                 </Link>
