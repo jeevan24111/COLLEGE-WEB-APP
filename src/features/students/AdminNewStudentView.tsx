@@ -1,6 +1,4 @@
-"use client";
-
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -21,7 +19,7 @@ type FormValues = z.infer<typeof userProvisionSchema>;
 
 export function AdminNewStudentView() {
   const { user } = useAuth();
-  const router = useRouter();
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { departments, courses, academicYears, semesters, sections } = useAcademicReferences();
 
@@ -49,7 +47,7 @@ export function AdminNewStudentView() {
       await queryClient.invalidateQueries({ queryKey: ["students"] });
       await queryClient.invalidateQueries({ queryKey: ["users"] });
       toast.success(`Student ${values.displayName} onboarded.`);
-      router.push("/admin/students");
+      navigate("/admin/students");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed to add student.");
     }
@@ -147,7 +145,7 @@ export function AdminNewStudentView() {
               <Button type="submit" disabled={form.formState.isSubmitting}>
                 {form.formState.isSubmitting ? "Creating…" : "Create Student Account"}
               </Button>
-              <Button type="button" variant="outline" onClick={() => router.back()}>
+              <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                 Cancel
               </Button>
             </div>
