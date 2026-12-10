@@ -50,3 +50,4 @@ export function resetDemoState(): DemoDatabaseState {
   }
   return fresh;
 }
+
