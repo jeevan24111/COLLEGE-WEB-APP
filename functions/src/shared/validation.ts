@@ -67,3 +67,4 @@ export const recordFeePaymentSchema = z.object({
   receiptReference: z.string().min(2).max(80),
   notes: z.string().max(300).optional(),
 });
+
