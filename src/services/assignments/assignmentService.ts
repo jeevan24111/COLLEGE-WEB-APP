@@ -1,7 +1,12 @@
-import { collection, doc, getDocs, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { getDemoState, updateDemoState } from "@/lib/demo/demoStore";
-import { getFirebaseServices } from "@/lib/firebase/client";
-import { isUsingDemoAdapter, nowIso, randomId } from "@/services/shared/helpers";
+import { getSupabaseClient } from "@/lib/supabase/client";
+import {
+  isUsingDemoAdapter,
+  mapRowToDomain,
+  nowIso,
+  randomId,
+  upsertTableRow,
+} from "@/services/shared/helpers";
 import type { Assignment, AssignmentSubmission, AttachmentRef, StudentRecord, UserProfile } from "@/types/domain";
 
 export async function getAssignments(filter?: {
@@ -14,15 +19,13 @@ export async function getAssignments(filter?: {
     if (filter?.teacherUid) list = list.filter((a) => a.teacherUid === filter.teacherUid);
     return list;
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.sectionId) constraints.push(where("sectionId", "==", filter.sectionId));
-  if (filter?.teacherUid) constraints.push(where("teacherUid", "==", filter.teacherUid));
-  const q = constraints.length
-    ? query(collection(services.db, "assignments"), ...constraints)
-    : collection(services.db, "assignments");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as Assignment);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("assignments").select("*");
+  if (filter?.sectionId) query = query.eq("section_id", filter.sectionId);
+  if (filter?.teacherUid) query = query.eq("teacher_uid", filter.teacherUid);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<Assignment>(row as Record<string, unknown>));
 }
 
 export async function createAssignment(
@@ -60,9 +63,11 @@ export async function createAssignment(
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "assignments", assignmentId), record);
-  return record;
+  return upsertTableRow<Assignment>(
+    "assignments",
+    record as unknown as Record<string, unknown>,
+    "assignment_id"
+  );
 }
 
 export async function getSubmissions(filter?: {
@@ -75,15 +80,13 @@ export async function getSubmissions(filter?: {
     if (filter?.studentUid) list = list.filter((s) => s.studentUid === filter.studentUid);
     return list;
   }
-  const services = getFirebaseServices()!;
-  const constraints = [];
-  if (filter?.assignmentId) constraints.push(where("assignmentId", "==", filter.assignmentId));
-  if (filter?.studentUid) constraints.push(where("studentUid", "==", filter.studentUid));
-  const q = constraints.length
-    ? query(collection(services.db, "assignmentSubmissions"), ...constraints)
-    : collection(services.db, "assignmentSubmissions");
-  const snap = await getDocs(q);
-  return snap.docs.map((d) => d.data() as AssignmentSubmission);
+  const supabase = getSupabaseClient()!;
+  let query = supabase.from("assignment_submissions").select("*");
+  if (filter?.assignmentId) query = query.eq("assignment_id", filter.assignmentId);
+  if (filter?.studentUid) query = query.eq("student_uid", filter.studentUid);
+  const { data, error } = await query;
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row) => mapRowToDomain<AssignmentSubmission>(row as Record<string, unknown>));
 }
 
 export async function submitAssignment(input: {
@@ -120,9 +123,11 @@ export async function submitAssignment(input: {
     });
     return record;
   }
-  const services = getFirebaseServices()!;
-  await setDoc(doc(services.db, "assignmentSubmissions", submissionId), record, { merge: true });
-  return record;
+  return upsertTableRow<AssignmentSubmission>(
+    "assignment_submissions",
+    record as unknown as Record<string, unknown>,
+    "submission_id"
+  );
 }
 
 export async function reviewSubmission(
@@ -149,13 +154,17 @@ export async function reviewSubmission(
     });
     return;
   }
-  const services = getFirebaseServices()!;
-  await updateDoc(doc(services.db, "assignmentSubmissions", submissionId), {
-    marks: input.marks,
-    feedback: input.feedback,
-    marksReleased: input.marksReleased,
-    status: "reviewed",
-    reviewedBy: actor.uid,
-    reviewedAt: serverTimestamp(),
-  });
+  const supabase = getSupabaseClient()!;
+  const { error } = await supabase
+    .from("assignment_submissions")
+    .update({
+      marks: input.marks,
+      feedback: input.feedback,
+      marks_released: input.marksReleased,
+      status: "reviewed",
+      reviewed_by: actor.uid,
+      reviewed_at: nowIso(),
+    })
+    .eq("submission_id", submissionId);
+  if (error) throw new Error(error.message);
 }
