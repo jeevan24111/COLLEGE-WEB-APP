@@ -114,6 +114,27 @@ export async function getUsers(): Promise<UserProfile[]> {
   return readTableAll<UserProfile>("users");
 }
 
+async function extractEdgeFunctionError(
+  error: unknown,
+  data: { error?: string } | null | undefined,
+  fallback: string
+): Promise<string> {
+  if (data?.error) return data.error;
+  if (error && typeof error === "object" && "context" in error) {
+    const ctx = (error as { context?: unknown }).context;
+    if (ctx && typeof (ctx as Response).clone === "function") {
+      try {
+        const json = (await (ctx as Response).clone().json()) as { error?: string };
+        if (json?.error) return json.error;
+      } catch {
+        // Ignore non-JSON error bodies
+      }
+    }
+  }
+  if (error instanceof Error && error.message) return error.message;
+  return fallback;
+}
+
 export async function provisionUser(
   input: {
     displayName: string;
@@ -236,7 +257,7 @@ export async function provisionUser(
     }
   );
   if (error || !data?.uid) {
-    throw new Error(error?.message ?? data?.error ?? "User provisioning failed.");
+    throw new Error(await extractEdgeFunctionError(error, data, "User provisioning failed."));
   }
   const loaded = await fetchUserProfile(data.uid);
   if (!loaded) throw new Error("User provisioned, but failed to load profile.");
@@ -357,7 +378,7 @@ export async function bulkProvisionStudents(
     { body: { students } }
   );
   if (error || !data || !Array.isArray(data.results)) {
-    throw new Error(error?.message ?? data?.error ?? "Bulk provisioning failed.");
+    throw new Error(await extractEdgeFunctionError(error, data, "Bulk provisioning failed."));
   }
   return data;
 }
@@ -395,10 +416,12 @@ export async function toggleUserActiveStatus(
   }
 
   const supabase = getSupabaseClient()!;
-  const { error } = await supabase.functions.invoke("update-user-status", {
+  const { data, error } = await supabase.functions.invoke<{ error?: string }>("update-user-status", {
     body: { targetUid, isActive },
   });
-  if (error) throw new Error(error.message);
+  if (error) {
+    throw new Error(await extractEdgeFunctionError(error, data, "Failed to update user status."));
+  }
 }
 
 export async function getStudents(filter?: {
