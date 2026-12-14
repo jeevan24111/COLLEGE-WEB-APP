@@ -19,6 +19,7 @@ import {
   Sparkles,
   UserCheck,
   Wrench,
+  Zap,
 } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
@@ -97,6 +98,18 @@ const DEPARTMENTS_SHOWCASE = [
     name: "Electronics & Communication",
     detail: "VLSI Design, Embedded Controllers, Signal Processing & IoT Research.",
     icon: Layers,
+  },
+  {
+    code: "EEE",
+    name: "Electrical & Electronics Engineering",
+    detail: "Power Systems, Control Engineering, Smart Grids & Renewable Drives.",
+    icon: Zap,
+  },
+  {
+    code: "AIDS",
+    name: "Artificial Intelligence & Data Science",
+    detail: "Machine Learning, Deep Neural Networks, Big Data Analytics & NLP.",
+    icon: Sparkles,
   },
   {
     code: "ME",
@@ -352,8 +365,8 @@ export function CollegeLandingView() {
             {/* Bottom Institutional Stats Strip */}
             <div className="grid grid-cols-2 divide-x divide-y divide-white/10 border-t border-white/10 bg-slate-950/90 text-white sm:grid-cols-4 sm:divide-y-0">
               <div className="px-5 py-3.5">
-                <p className="text-lg font-bold tracking-tight text-sky-300">4 Core Branches</p>
-                <p className="text-xs text-slate-300">CSE · ECE · Mechanical · Civil</p>
+                <p className="text-lg font-bold tracking-tight text-sky-300">6 B.E. Branches</p>
+                <p className="text-xs text-slate-300">CSE · ECE · EEE · AI&amp;DS · ME · CE</p>
               </div>
               <div className="px-5 py-3.5">
                 <p className="text-lg font-bold tracking-tight text-emerald-300">
