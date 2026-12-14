@@ -146,9 +146,9 @@ export function CollegeLandingView() {
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
         <img
-          src="/images/campus-gecmh.png"
+          src="/images/campus-gecmh.jpg"
           alt=""
-          className="h-full w-full scale-105 object-cover object-center opacity-30 blur-[3px] dark:opacity-20"
+          className="h-full w-full scale-105 object-cover object-center opacity-25 blur-[1px] dark:opacity-18"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/65 via-background/85 to-background/95" />
       </div>
@@ -249,12 +249,12 @@ export function CollegeLandingView() {
         <section className="mx-auto max-w-7xl px-4 pt-6 pb-10 sm:px-6 lg:px-8 lg:pt-8">
           <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-slate-950 shadow-elevated">
             <div className="relative w-full">
-              {/* Softened atmospheric full-bleed campus background */}
+              {/* Atmospheric full-bleed campus background */}
               <img
-                src="/images/campus-gecmh.png"
+                src="/images/campus-gecmh.jpg"
                 alt=""
                 aria-hidden="true"
-                className="absolute inset-0 h-full w-full scale-105 object-cover object-center blur-[2px]"
+                className="absolute inset-0 h-full w-full scale-[1.02] object-cover object-[55%_45%] blur-[1px]"
               />
               {/* Atmospheric gradient scrim so both campus backdrop and foreground copy look crisp */}
               <div
@@ -330,9 +330,9 @@ export function CollegeLandingView() {
                     <div className="overflow-hidden rounded-2xl border border-white/20 bg-slate-950/60 p-2.5 shadow-2xl backdrop-blur-md">
                       <div className="overflow-hidden rounded-xl border border-white/10">
                         <img
-                          src="/images/campus-gecmh.png"
+                          src="/images/campus-gecmh.jpg"
                           alt="Government Engineering College, Mosalehosahalli Main Building"
-                          className="aspect-[16/11] w-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
+                          className="aspect-[4/3] w-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
                         />
                       </div>
                       <div className="mt-2.5 flex items-center justify-between gap-2 px-1 text-xs text-slate-200">
