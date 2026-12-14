@@ -54,11 +54,12 @@ Deno.serve(async (req: Request) => {
     }
 
     if (typeof isActive === "boolean" || role || displayName) {
-      await adminClient.auth.admin.updateUserById(targetUid, {
+      const { error: authUpdErr } = await adminClient.auth.admin.updateUserById(targetUid, {
         ban_duration: typeof isActive === "boolean" ? (isActive ? "none" : "876000h") : undefined,
         app_metadata: role ? { role } : undefined,
         user_metadata: displayName ? { displayName } : undefined,
       });
+      if (authUpdErr) throw new Error(authUpdErr.message);
     }
 
     const updates: Record<string, unknown> = { updated_at: new Date().toISOString() };
@@ -67,12 +68,22 @@ Deno.serve(async (req: Request) => {
     if (displayName) updates.display_name = displayName;
     if (typeof phone === "string") updates.phone = phone;
 
-    await adminClient.from("users").update(updates).eq("uid", targetUid);
+    const { error: userUpdErr } = await adminClient.from("users").update(updates).eq("uid", targetUid);
+    if (userUpdErr) throw new Error(userUpdErr.message);
 
     if (typeof isActive === "boolean") {
       const status = isActive ? "active" : "inactive";
-      await adminClient.from("students").update({ status }).eq("uid", targetUid);
-      await adminClient.from("teachers").update({ status }).eq("uid", targetUid);
+      const { error: stuUpdErr } = await adminClient
+        .from("students")
+        .update({ status })
+        .eq("uid", targetUid);
+      if (stuUpdErr) throw new Error(stuUpdErr.message);
+
+      const { error: tchUpdErr } = await adminClient
+        .from("teachers")
+        .update({ status })
+        .eq("uid", targetUid);
+      if (tchUpdErr) throw new Error(tchUpdErr.message);
     }
 
     await adminClient.from("audit_logs").insert({
