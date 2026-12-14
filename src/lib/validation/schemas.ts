@@ -130,18 +130,57 @@ export const collegeSettingsSchema = z.object({
   notificationsEnabled: z.boolean(),
 });
 
-export const userProvisionSchema = z.object({
-  displayName: z.string().trim().min(2).max(100),
-  email: z.string().trim().email(),
-  password: z.string().min(8, "Initial password must be at least 8 characters."),
-  role: z.enum(["student", "teacher", "admin"]),
-  phone: z.string().trim().max(20).optional(),
-  usn: z.string().trim().optional(),
-  employeeId: z.string().trim().optional(),
-  departmentId: z.string().optional(),
-  courseId: z.string().optional(),
-  academicYearId: z.string().optional(),
-  semesterId: z.string().optional(),
-  sectionId: z.string().optional(),
-  admissionYear: z.coerce.number().optional(),
-});
+export const userProvisionSchema = z
+  .object({
+    displayName: z.string().trim().min(2, "Full name must be at least 2 characters.").max(100),
+    email: z.string().trim().email("Enter a valid institutional email address."),
+    password: z.string().min(8, "Initial password must be at least 8 characters."),
+    role: z.enum(["student", "teacher", "admin"]),
+    phone: z.string().trim().max(20).optional(),
+    usn: z.string().trim().optional(),
+    employeeId: z.string().trim().optional(),
+    departmentId: z.string().optional(),
+    courseId: z.string().optional(),
+    academicYearId: z.string().optional(),
+    semesterId: z.string().optional(),
+    sectionId: z.string().optional(),
+    admissionYear: z.coerce.number().optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === "student") {
+      if (!data.usn || data.usn.trim().length < 4) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["usn"],
+          message: "USN is required for students (at least 4 characters).",
+        });
+      }
+      if (!data.departmentId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Select a department." });
+      }
+      if (!data.courseId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["courseId"], message: "Select a course." });
+      }
+      if (!data.academicYearId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["academicYearId"], message: "Select an academic year." });
+      }
+      if (!data.semesterId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["semesterId"], message: "Select a semester." });
+      }
+      if (!data.sectionId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["sectionId"], message: "Select a section." });
+      }
+    }
+    if (data.role === "teacher") {
+      if (!data.employeeId || data.employeeId.trim().length < 3) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["employeeId"],
+          message: "Employee ID is required for teachers (e.g. FAC-CSE-022).",
+        });
+      }
+      if (!data.departmentId) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["departmentId"], message: "Select a department." });
+      }
+    }
+  });
