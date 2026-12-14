@@ -297,9 +297,9 @@ export function LoginFormView() {
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
         <img
-          src="/images/campus-gecmh.png"
+          src="/images/campus-gecmh.jpg"
           alt=""
-          className="h-full w-full scale-105 object-cover object-center opacity-25 blur-[3px] dark:opacity-15"
+          className="h-full w-full scale-105 object-cover object-center opacity-25 blur-[1.5px] dark:opacity-18"
         />
         <div className="absolute inset-0 bg-gradient-to-b from-background/65 via-background/85 to-background/95" />
         <div
