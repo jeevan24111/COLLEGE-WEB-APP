@@ -88,7 +88,7 @@ export function AdminStudentsView() {
             <Button asChild size="sm">
               <Link to="/admin/students/new">
                 <UserPlus className="h-4 w-4" />
-                Add Student
+                Add Single Student
               </Link>
             </Button>
           </>
