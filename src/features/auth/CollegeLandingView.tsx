@@ -139,7 +139,20 @@ export function CollegeLandingView() {
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative min-h-screen overflow-x-hidden bg-background text-foreground">
+      {/* Real GEC Mosalehosahalli Campus Backdrop Layer */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
+      >
+        <img
+          src="/images/campus-gecmh.png"
+          alt=""
+          className="h-full w-full scale-105 object-cover object-center opacity-30 blur-[3px] dark:opacity-20"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/65 via-background/85 to-background/95" />
+      </div>
+
       {/* Subtle festive seasonal ribbon */}
       <div
         aria-hidden="true"
@@ -232,27 +245,25 @@ export function CollegeLandingView() {
       </header>
 
       <main className="relative z-20">
-        {/* Hero Showcase featuring Campus Photograph */}
+        {/* Hero Showcase featuring GEC Mosalehosahalli Campus Photograph */}
         <section className="mx-auto max-w-7xl px-4 pt-6 pb-10 sm:px-6 lg:px-8 lg:pt-8">
           <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-slate-950 shadow-elevated">
-            <div className="relative h-[470px] sm:h-[520px] lg:h-[580px] w-full">
+            <div className="relative w-full">
+              {/* Softened atmospheric full-bleed campus background */}
               <img
-                src="/images/campus-hero.jpg"
-                alt="Government Engineering College, Mosalehosahalli Campus Academic Block"
-                className="h-full w-full object-cover object-center"
+                src="/images/campus-gecmh.png"
+                alt=""
+                aria-hidden="true"
+                className="absolute inset-0 h-full w-full scale-105 object-cover object-center blur-[2px]"
               />
-              {/* Atmospheric gradient scrim so both campus photo and foreground copy look crisp */}
+              {/* Atmospheric gradient scrim so both campus backdrop and foreground copy look crisp */}
               <div
                 aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/20"
-              />
-              <div
-                aria-hidden="true"
-                className="absolute inset-0 bg-gradient-to-r from-slate-950/85 via-slate-950/40 to-transparent"
+                className="absolute inset-0 bg-gradient-to-br from-slate-950/90 via-slate-900/75 to-blue-950/75"
               />
 
-              {/* Hero Overlay Copy & Actions */}
-              <div className="absolute inset-0 flex flex-col justify-between p-6 sm:p-10 lg:p-12">
+              {/* Hero Foreground Split Layout */}
+              <div className="relative z-10 flex flex-col justify-between gap-8 p-6 sm:p-10 lg:p-12">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-slate-950/55 px-3.5 py-1.5 text-xs font-medium text-white backdrop-blur-md">
                     <GraduationCap className="h-3.5 w-3.5 text-sky-300" />
@@ -273,43 +284,66 @@ export function CollegeLandingView() {
                   ) : null}
                 </div>
 
-                <div className="max-w-3xl space-y-5">
-                  <div className="space-y-2.5">
-                    <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">
-                      {collegeSettings.shortName} · Unified Digital Campus
-                    </p>
-                    <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.12]">
-                      Empowering Engineering Talent in the Heart of Hassan.
-                    </h1>
-                    <p className="max-w-2xl text-sm text-slate-200/95 sm:text-base leading-relaxed">
-                      Welcome to{" "}
-                      <span className="font-semibold text-white">
-                        {collegeSettings.collegeName}
-                      </span>
-                      . Explore our green academic campus, department programs, upcoming symposiums,
-                      and unified digital portal for students, faculty, and administration.
-                    </p>
+                <div className="grid items-center gap-8 lg:grid-cols-12">
+                  <div className="space-y-5 lg:col-span-7">
+                    <div className="space-y-2.5">
+                      <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-300">
+                        {collegeSettings.shortName} · Unified Digital Campus
+                      </p>
+                      <h1 className="text-3xl font-bold tracking-tight text-white sm:text-4xl lg:text-5xl lg:leading-[1.12]">
+                        Empowering Engineering Talent in the Heart of Hassan.
+                      </h1>
+                      <p className="max-w-2xl text-sm text-slate-200/95 sm:text-base leading-relaxed">
+                        Welcome to{" "}
+                        <span className="font-semibold text-white">
+                          {collegeSettings.collegeName}
+                        </span>
+                        . Explore our campus, department programs, upcoming symposiums, and unified
+                        digital portal for students, faculty, and administration.
+                      </p>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-3">
+                      <Button
+                        type="button"
+                        size="lg"
+                        onClick={() => scrollToSection("login-options")}
+                        className="bg-primary text-white hover:bg-primary/90 shadow-lg"
+                      >
+                        Continue to Portal Login
+                        <ArrowRight className="h-4 w-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="lg"
+                        variant="outline"
+                        onClick={() => scrollToSection("campus-overview")}
+                        className="border-white/30 bg-white/10 text-white backdrop-blur-md hover:bg-white/20 hover:text-white"
+                      >
+                        Explore Campus & Facilities
+                      </Button>
+                    </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
-                    <Button
-                      type="button"
-                      size="lg"
-                      onClick={() => scrollToSection("login-options")}
-                      className="bg-primary text-white hover:bg-primary/90 shadow-lg"
-                    >
-                      Continue to Portal Login
-                      <ArrowRight className="h-4 w-4" />
-                    </Button>
-                    <Button
-                      type="button"
-                      size="lg"
-                      variant="outline"
-                      onClick={() => scrollToSection("campus-overview")}
-                      className="border-white/30 bg-white/10 text-white backdrop-blur-md hover:bg-white/20 hover:text-white"
-                    >
-                      Explore Campus & Facilities
-                    </Button>
+                  {/* Framed Authentic Campus Photo Card */}
+                  <div className="lg:col-span-5">
+                    <div className="overflow-hidden rounded-2xl border border-white/20 bg-slate-950/60 p-2.5 shadow-2xl backdrop-blur-md">
+                      <div className="overflow-hidden rounded-xl border border-white/10">
+                        <img
+                          src="/images/campus-gecmh.png"
+                          alt="Government Engineering College, Mosalehosahalli Main Building"
+                          className="aspect-[16/11] w-full object-cover object-center transition-transform duration-500 hover:scale-[1.03]"
+                        />
+                      </div>
+                      <div className="mt-2.5 flex items-center justify-between gap-2 px-1 text-xs text-slate-200">
+                        <span className="font-medium truncate">
+                          Main Academic Block · Mosalehosahalli
+                        </span>
+                        <span className="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[10px] text-sky-300">
+                          Campus Photo
+                        </span>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
