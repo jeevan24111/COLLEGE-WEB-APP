@@ -291,11 +291,17 @@ export function LoginFormView() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
-      {/* Festival & Campus Ambient Backdrop (scoped exclusively to login view) */}
+      {/* Real Campus Photo + Festival Ambient Backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 -z-10 overflow-hidden"
       >
+        <img
+          src="/images/campus-gecmh.png"
+          alt=""
+          className="h-full w-full scale-105 object-cover object-center opacity-25 blur-[3px] dark:opacity-15"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-background/65 via-background/85 to-background/95" />
         <div
           className={cn(
             "absolute -left-28 -top-28 h-[28rem] w-[28rem] rounded-full blur-3xl transition-colors duration-700",
