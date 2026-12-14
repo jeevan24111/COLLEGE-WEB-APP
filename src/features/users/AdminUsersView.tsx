@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import type { ColumnDef } from "@tanstack/react-table";
 import { toast } from "sonner";
-import { UserPlus } from "lucide-react";
+import { AlertCircle, UserPlus } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAcademicReferences } from "@/hooks/useCollegeData";
 import {
@@ -39,6 +39,7 @@ export function AdminUsersView() {
   const { user: currentUser } = useAuth();
   const queryClient = useQueryClient();
   const [createOpen, setCreateOpen] = useState(false);
+  const [serverError, setServerError] = useState<string | null>(null);
   const [toggleTarget, setToggleTarget] = useState<UserProfile | null>(null);
 
   const { data: users = [] } = useQuery({ queryKey: ["users"], queryFn: getUsers });
@@ -64,11 +65,62 @@ export function AdminUsersView() {
   });
 
   const selectedRole = form.watch("role");
+  const selectedDeptId = form.watch("departmentId");
+  const selectedCourseId = form.watch("courseId");
+  const selectedSemId = form.watch("semesterId");
+
+  const deptCourses = useMemo(() => {
+    const matched = courses.filter((c) => c.departmentId === selectedDeptId);
+    return matched.length > 0 ? matched : courses;
+  }, [courses, selectedDeptId]);
+
+  const courseSemesters = useMemo(() => {
+    const matched = semesters.filter((s) => s.courseId === selectedCourseId);
+    return matched.length > 0 ? matched : semesters;
+  }, [semesters, selectedCourseId]);
+
+  const filteredSections = useMemo(() => {
+    const byDeptAndSem = sections.filter(
+      (sec) => sec.departmentId === selectedDeptId && sec.semesterId === selectedSemId
+    );
+    if (byDeptAndSem.length > 0) return byDeptAndSem;
+    const byDept = sections.filter((sec) => sec.departmentId === selectedDeptId);
+    return byDept.length > 0 ? byDept : sections;
+  }, [sections, selectedDeptId, selectedSemId]);
+
+  useEffect(() => {
+    if (deptCourses.length > 0 && !deptCourses.some((c) => c.courseId === selectedCourseId)) {
+      form.setValue("courseId", deptCourses[0]!.courseId);
+    }
+  }, [deptCourses, selectedCourseId, form]);
+
+  useEffect(() => {
+    if (courseSemesters.length > 0 && !courseSemesters.some((s) => s.semesterId === selectedSemId)) {
+      form.setValue("semesterId", courseSemesters[0]!.semesterId);
+    }
+  }, [courseSemesters, selectedSemId, form]);
+
+  useEffect(() => {
+    const currentSec = form.getValues("sectionId");
+    if (filteredSections.length > 0 && !filteredSections.some((s) => s.sectionId === currentSec)) {
+      form.setValue("sectionId", filteredSections[0]!.sectionId);
+    }
+  }, [filteredSections, form]);
+
+  const errs = form.formState.errors;
 
   const onCreateUser = async (values: ProvisionValues) => {
     if (!currentUser) return;
+    setServerError(null);
     try {
-      await provisionUser(values, currentUser);
+      await provisionUser(
+        {
+          ...values,
+          usn: values.usn?.trim().toUpperCase(),
+          employeeId: values.employeeId?.trim().toUpperCase(),
+        },
+        currentUser
+      );
       await queryClient.invalidateQueries({ queryKey: ["users"] });
       await queryClient.invalidateQueries({ queryKey: ["students"] });
       await queryClient.invalidateQueries({ queryKey: ["teachers"] });
@@ -76,7 +128,9 @@ export function AdminUsersView() {
       form.reset();
       toast.success(`Provisioned ${values.role} account for ${values.displayName}.`);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to provision user.");
+      const msg = err instanceof Error ? err.message : "Failed to provision user.";
+      setServerError(msg);
+      toast.error(msg);
     }
   };
 
@@ -139,7 +193,13 @@ export function AdminUsersView() {
           { label: "Users" },
         ]}
         actions={
-          <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <Dialog
+            open={createOpen}
+            onOpenChange={(open) => {
+              setCreateOpen(open);
+              if (!open) setServerError(null);
+            }}
+          >
             <DialogTrigger asChild>
               <Button size="sm">
                 <UserPlus className="h-4 w-4" />
@@ -153,11 +213,25 @@ export function AdminUsersView() {
                   Creates the Supabase Authentication identity, assigns trusted role claims, and links academic profile.
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={form.handleSubmit(onCreateUser)} className="space-y-3">
+              {serverError ? (
+                <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{serverError}</span>
+                </div>
+              ) : null}
+              <form
+                onSubmit={form.handleSubmit(onCreateUser, () =>
+                  toast.error("Please fill all highlighted required fields.")
+                )}
+                className="space-y-3"
+              >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1">
                     <Label>Full Name</Label>
                     <Input {...form.register("displayName")} />
+                    {errs.displayName ? (
+                      <p className="text-xs text-destructive">{errs.displayName.message}</p>
+                    ) : null}
                   </div>
                   <div className="space-y-1">
                     <Label>Role</Label>
@@ -170,10 +244,16 @@ export function AdminUsersView() {
                   <div className="space-y-1">
                     <Label>Institutional Email</Label>
                     <Input type="email" {...form.register("email")} />
+                    {errs.email ? (
+                      <p className="text-xs text-destructive">{errs.email.message}</p>
+                    ) : null}
                   </div>
                   <div className="space-y-1">
                     <Label>Initial Password</Label>
                     <Input type="password" {...form.register("password")} />
+                    {errs.password ? (
+                      <p className="text-xs text-destructive">{errs.password.message}</p>
+                    ) : null}
                   </div>
                 </div>
 
@@ -182,6 +262,7 @@ export function AdminUsersView() {
                     <div className="space-y-1">
                       <Label>USN</Label>
                       <Input placeholder="4GE24CS010" {...form.register("usn")} />
+                      {errs.usn ? <p className="text-xs text-destructive">{errs.usn.message}</p> : null}
                     </div>
                     <div className="space-y-1">
                       <Label>Department</Label>
@@ -196,7 +277,7 @@ export function AdminUsersView() {
                     <div className="space-y-1">
                       <Label>Course</Label>
                       <NativeSelect {...form.register("courseId")}>
-                        {courses.map((c) => (
+                        {deptCourses.map((c) => (
                           <option key={c.courseId} value={c.courseId}>
                             {c.name}
                           </option>
@@ -216,7 +297,7 @@ export function AdminUsersView() {
                     <div className="space-y-1">
                       <Label>Semester</Label>
                       <NativeSelect {...form.register("semesterId")}>
-                        {semesters.map((s) => (
+                        {courseSemesters.map((s) => (
                           <option key={s.semesterId} value={s.semesterId}>
                             {s.label}
                           </option>
@@ -226,7 +307,7 @@ export function AdminUsersView() {
                     <div className="space-y-1">
                       <Label>Section</Label>
                       <NativeSelect {...form.register("sectionId")}>
-                        {sections.map((sec) => (
+                        {filteredSections.map((sec) => (
                           <option key={sec.sectionId} value={sec.sectionId}>
                             {sec.name}
                           </option>
@@ -241,6 +322,9 @@ export function AdminUsersView() {
                     <div className="space-y-1">
                       <Label>Employee ID</Label>
                       <Input placeholder="FAC-CSE-022" {...form.register("employeeId")} />
+                      {errs.employeeId ? (
+                        <p className="text-xs text-destructive">{errs.employeeId.message}</p>
+                      ) : null}
                     </div>
                     <div className="space-y-1">
                       <Label>Department</Label>
