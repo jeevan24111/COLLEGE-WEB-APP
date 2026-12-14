@@ -1,9 +1,11 @@
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
+import { AlertCircle } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useAcademicReferences } from "@/hooks/useCollegeData";
 import { provisionUser } from "@/services/users/userService";
@@ -21,6 +23,7 @@ export function AdminNewStudentView() {
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const [serverError, setServerError] = useState<string | null>(null);
   const { departments, courses, academicYears, semesters, sections } = useAcademicReferences();
 
   const form = useForm<FormValues>({
@@ -30,6 +33,7 @@ export function AdminNewStudentView() {
       displayName: "",
       email: "",
       password: "Password@123",
+      phone: "",
       usn: "",
       departmentId: "dept-cse",
       courseId: "course-be-cse",
@@ -40,28 +44,85 @@ export function AdminNewStudentView() {
     },
   });
 
+  const selectedDeptId = form.watch("departmentId");
+  const selectedCourseId = form.watch("courseId");
+  const selectedSemId = form.watch("semesterId");
+
+  const deptCourses = useMemo(() => {
+    const matched = courses.filter((c) => c.departmentId === selectedDeptId);
+    return matched.length > 0 ? matched : courses;
+  }, [courses, selectedDeptId]);
+
+  const courseSemesters = useMemo(() => {
+    const matched = semesters.filter((s) => s.courseId === selectedCourseId);
+    return matched.length > 0 ? matched : semesters;
+  }, [semesters, selectedCourseId]);
+
+  const filteredSections = useMemo(() => {
+    const byDeptAndSem = sections.filter(
+      (sec) => sec.departmentId === selectedDeptId && sec.semesterId === selectedSemId
+    );
+    if (byDeptAndSem.length > 0) return byDeptAndSem;
+    const byDept = sections.filter((sec) => sec.departmentId === selectedDeptId);
+    return byDept.length > 0 ? byDept : sections;
+  }, [sections, selectedDeptId, selectedSemId]);
+
+  // Keep course, semester, and section synchronized when department changes
+  useEffect(() => {
+    if (deptCourses.length > 0 && !deptCourses.some((c) => c.courseId === selectedCourseId)) {
+      form.setValue("courseId", deptCourses[0]!.courseId, { shouldValidate: true });
+    }
+  }, [deptCourses, selectedCourseId, form]);
+
+  useEffect(() => {
+    if (courseSemesters.length > 0 && !courseSemesters.some((s) => s.semesterId === selectedSemId)) {
+      form.setValue("semesterId", courseSemesters[0]!.semesterId, { shouldValidate: true });
+    }
+  }, [courseSemesters, selectedSemId, form]);
+
+  useEffect(() => {
+    const currentSec = form.getValues("sectionId");
+    if (filteredSections.length > 0 && !filteredSections.some((s) => s.sectionId === currentSec)) {
+      form.setValue("sectionId", filteredSections[0]!.sectionId, { shouldValidate: true });
+    }
+  }, [filteredSections, form]);
+
   const onSubmit = async (values: FormValues) => {
     if (!user) return;
+    setServerError(null);
     try {
-      await provisionUser({ ...values, role: "student" }, user);
-      await queryClient.invalidateQueries({ queryKey: ["students"] });
-      await queryClient.invalidateQueries({ queryKey: ["users"] });
-      toast.success(`Student ${values.displayName} onboarded.`);
+      await provisionUser(
+        {
+          ...values,
+          role: "student",
+          usn: values.usn?.trim().toUpperCase(),
+        },
+        user
+      );
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["students"] }),
+        queryClient.invalidateQueries({ queryKey: ["users"] }),
+      ]);
+      toast.success(`Student ${values.displayName} onboarded cleanly.`);
       navigate("/admin/students");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to add student.");
+      const msg = err instanceof Error ? err.message : "Failed to add student.";
+      setServerError(msg);
+      toast.error(msg);
     }
   };
+
+  const errs = form.formState.errors;
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Onboard New Student"
-        description="Creates authenticated student account and assigns USN, department, semester, and section."
+        title="Add Single Student"
+        description="Creates an authenticated student account and assigns USN, department, course, semester, and section."
         breadcrumbs={[
           { label: "Dashboard", href: "/admin/dashboard" },
           { label: "Students", href: "/admin/students" },
-          { label: "New" },
+          { label: "Add Single Student" },
         ]}
       />
 
@@ -69,81 +130,127 @@ export function AdminNewStudentView() {
         <CardHeader>
           <CardTitle>Student Enrollment Details</CardTitle>
         </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="space-y-4">
+          {serverError ? (
+            <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{serverError}</span>
+            </div>
+          ) : null}
+
+          <form
+            onSubmit={form.handleSubmit(onSubmit, () =>
+              toast.error("Please fill all highlighted student enrollment fields.")
+            )}
+            className="grid gap-4 sm:grid-cols-2"
+          >
             <div className="space-y-1.5">
-              <Label>Full Name</Label>
-              <Input {...form.register("displayName")} />
+              <Label htmlFor="stu-name">Full Name</Label>
+              <Input id="stu-name" placeholder="e.g., Rakshith Rao" {...form.register("displayName")} />
+              {errs.displayName ? (
+                <p className="text-xs text-destructive">{errs.displayName.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>USN</Label>
-              <Input placeholder="4GE24CS012" {...form.register("usn")} />
+              <Label htmlFor="stu-usn">USN</Label>
+              <Input id="stu-usn" placeholder="4GE24EE001" {...form.register("usn")} />
+              {errs.usn ? <p className="text-xs text-destructive">{errs.usn.message}</p> : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Institutional Email</Label>
-              <Input type="email" {...form.register("email")} />
+              <Label htmlFor="stu-email">Institutional Email</Label>
+              <Input
+                id="stu-email"
+                type="email"
+                placeholder="rakshith.4ge24ee001@gecmh.ac.in"
+                {...form.register("email")}
+              />
+              {errs.email ? (
+                <p className="text-xs text-destructive">{errs.email.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Temporary Password</Label>
-              <Input type="password" {...form.register("password")} />
+              <Label htmlFor="stu-password">Temporary Password (min 8 chars)</Label>
+              <Input id="stu-password" type="password" {...form.register("password")} />
+              {errs.password ? (
+                <p className="text-xs text-destructive">{errs.password.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Department</Label>
-              <NativeSelect {...form.register("departmentId")}>
+              <Label htmlFor="stu-phone">Phone (Optional)</Label>
+              <Input id="stu-phone" placeholder="+91 99001 00000" {...form.register("phone")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stu-admyear">Admission Year</Label>
+              <Input id="stu-admyear" type="number" {...form.register("admissionYear")} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="stu-dept">Department / Branch</Label>
+              <NativeSelect id="stu-dept" {...form.register("departmentId")}>
                 {departments.map((d) => (
                   <option key={d.departmentId} value={d.departmentId}>
                     {d.code} — {d.name}
                   </option>
                 ))}
               </NativeSelect>
+              {errs.departmentId ? (
+                <p className="text-xs text-destructive">{errs.departmentId.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Course</Label>
-              <NativeSelect {...form.register("courseId")}>
-                {courses.map((c) => (
+              <Label htmlFor="stu-course">Course</Label>
+              <NativeSelect id="stu-course" {...form.register("courseId")}>
+                {deptCourses.map((c) => (
                   <option key={c.courseId} value={c.courseId}>
                     {c.name}
                   </option>
                 ))}
               </NativeSelect>
+              {errs.courseId ? (
+                <p className="text-xs text-destructive">{errs.courseId.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Academic Year</Label>
-              <NativeSelect {...form.register("academicYearId")}>
+              <Label htmlFor="stu-ay">Academic Year</Label>
+              <NativeSelect id="stu-ay" {...form.register("academicYearId")}>
                 {academicYears.map((y) => (
                   <option key={y.academicYearId} value={y.academicYearId}>
                     {y.label}
                   </option>
                 ))}
               </NativeSelect>
+              {errs.academicYearId ? (
+                <p className="text-xs text-destructive">{errs.academicYearId.message}</p>
+              ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label>Semester</Label>
-              <NativeSelect {...form.register("semesterId")}>
-                {semesters.map((s) => (
+              <Label htmlFor="stu-sem">Semester</Label>
+              <NativeSelect id="stu-sem" {...form.register("semesterId")}>
+                {courseSemesters.map((s) => (
                   <option key={s.semesterId} value={s.semesterId}>
                     {s.label}
                   </option>
                 ))}
               </NativeSelect>
+              {errs.semesterId ? (
+                <p className="text-xs text-destructive">{errs.semesterId.message}</p>
+              ) : null}
             </div>
-            <div className="space-y-1.5">
-              <Label>Section</Label>
-              <NativeSelect {...form.register("sectionId")}>
-                {sections.map((sec) => (
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="stu-sec">Section</Label>
+              <NativeSelect id="stu-sec" {...form.register("sectionId")}>
+                {filteredSections.map((sec) => (
                   <option key={sec.sectionId} value={sec.sectionId}>
                     {sec.name}
                   </option>
                 ))}
               </NativeSelect>
+              {errs.sectionId ? (
+                <p className="text-xs text-destructive">{errs.sectionId.message}</p>
+              ) : null}
             </div>
-            <div className="space-y-1.5">
-              <Label>Admission Year</Label>
-              <Input type="number" {...form.register("admissionYear")} />
-            </div>
-            <div className="flex gap-2 sm:col-span-2 pt-2">
+            <div className="flex gap-2 pt-2 sm:col-span-2">
               <Button type="submit" disabled={form.formState.isSubmitting}>
-                {form.formState.isSubmitting ? "Creating…" : "Create Student Account"}
+                {form.formState.isSubmitting ? "Creating Student…" : "Create Student Account"}
               </Button>
               <Button type="button" variant="outline" onClick={() => navigate(-1)}>
                 Cancel
