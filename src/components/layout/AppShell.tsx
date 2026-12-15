@@ -1,18 +1,41 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { Info } from "lucide-react";
+import { toast } from "sonner";
 import { useUiStore } from "@/stores/uiStore";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
 import { Sidebar } from "@/components/layout/Sidebar";
 import { Topbar } from "@/components/layout/Topbar";
+import { syncOfflineAttendanceQueue } from "@/lib/utils/offlineAttendanceQueue";
 import { cn } from "@/lib/utils/cn";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const { user, collegeSettings, isDemoMode, signOut } = useAuth();
   const { theme } = useSeasonalTheme();
   const { sidebarCollapsed, mobileNavOpen, toggleSidebar, setMobileNavOpen } = useUiStore();
+
+  useEffect(() => {
+    if (!user || (user.role !== "teacher" && user.role !== "admin")) return;
+
+    const runSync = async () => {
+      if (typeof navigator !== "undefined" && !navigator.onLine) return;
+      const res = await syncOfflineAttendanceQueue(user);
+      if (res.syncedCount > 0) {
+        await queryClient.invalidateQueries({ queryKey: ["attendanceSummaries"] });
+        await queryClient.invalidateQueries({ queryKey: ["classSessions"] });
+        await queryClient.invalidateQueries({ queryKey: ["attendanceRecords"] });
+        toast.success(`Auto-synced ${res.syncedCount} offline attendance session(s) to database.`);
+      }
+    };
+
+    void runSync();
+    window.addEventListener("online", runSync);
+    return () => window.removeEventListener("online", runSync);
+  }, [user, queryClient]);
 
   if (!user) return null;
 
