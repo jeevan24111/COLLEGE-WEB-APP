@@ -11,6 +11,7 @@ import {
   Cpu,
   GraduationCap,
   Layers,
+  LogIn,
   Mail,
   MapPin,
   PartyPopper,
@@ -24,6 +25,7 @@ import {
 import { useAuth } from "@/features/auth/AuthContext";
 import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { SeasonalAmbientOverlay } from "@/components/common/SeasonalAmbientEffect";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -153,6 +155,7 @@ export function CollegeLandingView() {
 
   return (
     <div className="relative min-h-screen overflow-x-hidden bg-background text-foreground">
+      <SeasonalAmbientOverlay />
       {/* Real GEC Mosalehosahalli Campus Backdrop Layer */}
       <div
         aria-hidden="true"
@@ -175,24 +178,32 @@ export function CollegeLandingView() {
         )}
       />
 
-      {/* Sticky Campus Header */}
-      <header className="sticky top-0 z-30 border-b border-border/80 bg-card/85 backdrop-blur-md">
-        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <Link to="/" className="flex items-center gap-3 min-w-0">
-            <img
-              src="/images/college-emblem.svg"
-              alt={`${collegeSettings.shortName} crest`}
-              className="h-10 w-10 shrink-0 rounded-full ring-2 ring-primary/15"
-            />
-            <div className="min-w-0">
-              <p className="truncate text-sm font-bold tracking-tight sm:text-base">
-                {collegeSettings.collegeName}
-              </p>
-              <p className="truncate text-[11px] text-muted-foreground">
-                {collegeSettings.city}, {collegeSettings.state} · Affiliated to VTU, Belagavi
-              </p>
-            </div>
-          </Link>
+      {/* Sticky Campus Header — Always shows prominent Login right at top-left */}
+      <header className="sticky top-0 z-30 border-b border-border/80 bg-card/90 backdrop-blur-md">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3 min-w-0">
+            <Button asChild size="sm" className="shrink-0 shadow-sm">
+              <Link to="/login">
+                <LogIn className="h-3.5 w-3.5" />
+                <span>Login</span>
+              </Link>
+            </Button>
+            <Link to="/" className="flex items-center gap-2.5 min-w-0">
+              <img
+                src="/images/college-emblem.svg"
+                alt={`${collegeSettings.shortName} crest`}
+                className="h-9 w-9 shrink-0 rounded-full ring-2 ring-primary/15"
+              />
+              <div className="min-w-0">
+                <p className="truncate text-sm font-bold tracking-tight sm:text-base">
+                  {collegeSettings.collegeName}
+                </p>
+                <p className="hidden sm:block truncate text-[11px] text-muted-foreground">
+                  {collegeSettings.city}, {collegeSettings.state} · Affiliated to VTU, Belagavi
+                </p>
+              </div>
+            </Link>
+          </div>
 
           <nav aria-label="Campus landing sections" className="hidden md:flex items-center gap-6 text-sm font-medium text-muted-foreground">
             <button
