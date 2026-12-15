@@ -13,6 +13,8 @@ import {
 import { getAttendanceSummaries } from "@/services/attendance/attendanceService";
 import { getResults } from "@/services/examinations/examinationService";
 import { getBatches } from "@/services/batches/batchService";
+import { getInternalMarks } from "@/services/vtu/vtuService";
+import { getFormatLabel } from "@/lib/utils/vtuGrades";
 import { calculateOverallAttendance } from "@/lib/utils/attendance";
 import type { StudentRecord } from "@/types/domain";
 import {
@@ -49,6 +51,12 @@ export function TeacherStudentAnalyticsModal({
   const { data: results = [], isLoading: loadingRes } = useQuery({
     queryKey: ["results", "student", uid],
     queryFn: () => getResults({ studentUid: uid, publishedOnly: true }),
+    enabled: open && Boolean(uid),
+  });
+
+  const { data: internalMarks = [] } = useQuery({
+    queryKey: ["internalMarks", "student", uid],
+    queryFn: () => getInternalMarks({ studentUid: uid }),
     enabled: open && Boolean(uid),
   });
 
@@ -165,48 +173,82 @@ export function TeacherStudentAnalyticsModal({
             )}
           </div>
 
-          {/* Exam Results Section */}
-          <div className="space-y-2 rounded-xl border p-4">
+          {/* Exam Results & Internal Marks Section */}
+          <div className="space-y-3 rounded-xl border p-4">
             <h3 className="flex items-center gap-2 text-sm font-semibold">
               <Award className="h-4 w-4 text-primary" />
-              Published Exam Results
+              Exam Results &amp; Internal Assessments
             </h3>
             {loadingRes ? (
               <p className="py-4 text-xs text-muted-foreground">Loading results…</p>
-            ) : results.length === 0 ? (
+            ) : results.length === 0 && internalMarks.length === 0 ? (
               <p className="py-3 text-xs text-muted-foreground">
-                No published examination results available yet for this student.
+                No exam results or faculty internal marks uploaded yet for this student.
               </p>
             ) : (
-              <div className="overflow-x-auto rounded-lg border">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b bg-muted/50 uppercase text-muted-foreground">
-                    <tr>
-                      <th className="px-3 py-2">Subject</th>
-                      <th className="px-3 py-2">Marks</th>
-                      <th className="px-3 py-2">Grade</th>
-                      <th className="px-3 py-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {results.map((r) => (
-                      <tr key={r.resultId}>
-                        <td className="px-3 py-2 font-medium">
-                          {r.subjectCode ?? r.subjectId} — {r.subjectName ?? ""}
-                        </td>
-                        <td className="px-3 py-2">
-                          {r.marksObtained} / {r.maxMarks}
-                        </td>
-                        <td className="px-3 py-2 font-semibold">{r.grade}</td>
-                        <td className="px-3 py-2">
-                          <Badge variant={r.resultStatus === "pass" ? "success" : "destructive"}>
-                            {r.resultStatus.toUpperCase()}
-                          </Badge>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="space-y-3">
+                {results.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b bg-muted/50 uppercase text-muted-foreground">
+                        <tr>
+                          <th className="px-3 py-2">Subject (Semester Result)</th>
+                          <th className="px-3 py-2">Marks</th>
+                          <th className="px-3 py-2">Grade</th>
+                          <th className="px-3 py-2">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {results.map((r) => (
+                          <tr key={r.resultId}>
+                            <td className="px-3 py-2 font-medium">
+                              {r.subjectCode ?? r.subjectId} — {r.subjectName ?? ""}
+                            </td>
+                            <td className="px-3 py-2">
+                              {r.marksObtained} / {r.maxMarks}
+                            </td>
+                            <td className="px-3 py-2 font-semibold">{r.grade}</td>
+                            <td className="px-3 py-2">
+                              <Badge variant={r.resultStatus === "pass" ? "success" : "destructive"}>
+                                {r.resultStatus.toUpperCase()}
+                              </Badge>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+
+                {internalMarks.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b bg-muted/50 uppercase text-muted-foreground">
+                        <tr>
+                          <th className="px-3 py-2">Internal Assessment</th>
+                          <th className="px-3 py-2">Subject</th>
+                          <th className="px-3 py-2">Marks</th>
+                          <th className="px-3 py-2">Grade</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y">
+                        {internalMarks.map((m) => (
+                          <tr key={m.markId}>
+                            <td className="px-3 py-2">
+                              <span className="font-medium">{m.assessmentTitle}</span>{" "}
+                              <span className="text-muted-foreground">({getFormatLabel(m.format)})</span>
+                            </td>
+                            <td className="px-3 py-2">{m.subjectCode}</td>
+                            <td className="px-3 py-2">
+                              {m.marksObtained} / {m.maxMarks}
+                            </td>
+                            <td className="px-3 py-2 font-semibold">{m.grade}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
               </div>
             )}
           </div>
