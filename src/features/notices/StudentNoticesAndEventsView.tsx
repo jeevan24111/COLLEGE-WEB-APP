@@ -4,6 +4,7 @@ import { Calendar, MapPin, Megaphone } from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
 import { useStudentProfile } from "@/hooks/useCollegeData";
 import { getEvents, getNotices } from "@/services/notices/noticeService";
+import { getBatches } from "@/services/batches/batchService";
 import { PageHeader } from "@/components/common/PageHeader";
 import { EmptyState } from "@/components/common/EmptyState";
 import { TableSkeleton } from "@/components/common/LoadingSkeleton";
@@ -29,11 +30,25 @@ export function StudentNoticesAndEventsView() {
     queryFn: getEvents,
   });
 
+  const { data: batches = [] } = useQuery({
+    queryKey: ["studentBatches", uid, student?.sectionId],
+    queryFn: () => getBatches({ sectionId: student!.sectionId, studentUid: uid }),
+    enabled: Boolean(student?.sectionId && uid),
+  });
+
+  const studentBatchTokens = new Set(batches.map((b) => `batch:${b.batchId}`));
+
   const visibleNotices = notices.filter((n) => {
     if (n.status !== "published") return false;
     if (categoryFilter !== "all" && n.category !== categoryFilter) return false;
     if (n.targetType === "college") return true;
     if (!student) return false;
+
+    const batchTargets = n.targetIds.filter((id) => id.startsWith("batch:"));
+    if (batchTargets.length > 0) {
+      return batchTargets.some((token) => studentBatchTokens.has(token));
+    }
+
     return (
       n.targetIds.includes(student.departmentId) ||
       n.targetIds.includes(student.courseId) ||
@@ -94,7 +109,19 @@ export function StudentNoticesAndEventsView() {
                       <Badge variant={notice.category === "urgent" ? "destructive" : "secondary"}>
                         {notice.category}
                       </Badge>
-                      <Badge variant="outline">{notice.targetType}</Badge>
+                      <Badge variant="outline">
+                        {notice.targetIds.some((id) => id.startsWith("batch:"))
+                          ? `Batch: ${
+                              notice.targetIds
+                                .filter((id) => id.startsWith("batch:"))
+                                .map(
+                                  (tok) =>
+                                    batches.find((b) => `batch:${b.batchId}` === tok)?.name ?? "Assigned Batch"
+                                )
+                                .join(", ")
+                            }`
+                          : notice.targetType}
+                      </Badge>
                     </div>
                     <span className="text-xs text-muted-foreground">
                       Published {notice.publishedAt.slice(0, 10)} by {notice.postedByName ?? "Administration"}
