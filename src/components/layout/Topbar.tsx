@@ -1,9 +1,14 @@
-import { LogOut, Menu, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CloudUpload, LogOut, Menu, Sparkles, WifiOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RoleBadge } from "@/components/common/RoleBadge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { useSeasonalTheme } from "@/hooks/useSeasonalTheme";
+import {
+  OFFLINE_QUEUE_EVENT,
+  getOfflineAttendanceQueue,
+} from "@/lib/utils/offlineAttendanceQueue";
 import { cn } from "@/lib/utils/cn";
 import type { CollegeSettings, UserProfile } from "@/types/domain";
 
@@ -22,6 +27,26 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
     festivalEffectsEnabled,
     toggleFestivalEffects,
   } = useSeasonalTheme();
+
+  const [isOnline, setIsOnline] = useState(
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [pendingSyncCount, setPendingSyncCount] = useState(() =>
+    getOfflineAttendanceQueue(user.uid).length
+  );
+
+  useEffect(() => {
+    const updateNetwork = () => setIsOnline(navigator.onLine);
+    const updateQueue = () => setPendingSyncCount(getOfflineAttendanceQueue(user.uid).length);
+    window.addEventListener("online", updateNetwork);
+    window.addEventListener("offline", updateNetwork);
+    window.addEventListener(OFFLINE_QUEUE_EVENT, updateQueue);
+    return () => {
+      window.removeEventListener("online", updateNetwork);
+      window.removeEventListener("offline", updateNetwork);
+      window.removeEventListener(OFFLINE_QUEUE_EVENT, updateQueue);
+    };
+  }, [user.uid]);
 
   const initials = user.displayName
     .split(" ")
@@ -54,6 +79,18 @@ export function Topbar({ user, collegeSettings, onOpenMobileNav, onLogout }: Top
       </div>
 
       <div className="flex items-center gap-2">
+        {!isOnline ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-destructive/40 bg-destructive/10 px-2.5 py-1 text-[11px] font-medium text-destructive">
+            <WifiOff className="h-3 w-3" />
+            Offline
+          </span>
+        ) : null}
+        {pendingSyncCount > 0 ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+            <CloudUpload className="h-3 w-3" />
+            {pendingSyncCount} Pending Sync
+          </span>
+        ) : null}
         <span
           title={
             upcomingEvent
