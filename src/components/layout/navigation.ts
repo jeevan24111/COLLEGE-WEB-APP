@@ -87,6 +87,7 @@ export const NAV_BY_ROLE: Record<UserRole, NavItem[]> = {
     { label: "Attendance History", href: "/teacher/attendance", icon: CalendarCheck, group: "Attendance" },
     { label: "Attendance Reports", href: "/teacher/attendance/reports", icon: BarChart3, group: "Attendance" },
     { label: "Assignments", href: "/teacher/assignments", icon: ClipboardList, group: "Coursework" },
+    { label: "Internal Marks & Grades", href: "/teacher/results", icon: Award, group: "Coursework" },
     { label: "Class Notices", href: "/teacher/notices", icon: Megaphone, group: "Coursework" },
     { label: "Profile", href: "/teacher/profile", icon: User, group: "Account" },
     { label: "Settings", href: "/teacher/settings", icon: Settings, group: "Account" },
