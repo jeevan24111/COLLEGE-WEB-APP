@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "@/features/auth/AuthContext";
@@ -9,6 +9,11 @@ import {
   saveResultRecord,
 } from "@/services/examinations/examinationService";
 import { getStudents } from "@/services/users/userService";
+import {
+  VTU_GRADE_OPTIONS,
+  isPassingGrade,
+  recommendVtuGrade,
+} from "@/lib/utils/vtuGrades";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -29,10 +34,19 @@ export function AdminResultsView() {
   const [studentUid, setStudentUid] = useState("stu-uid-1");
   const [subjectId, setSubjectId] = useState("sub-21cs52");
   const [semesterId, setSemesterId] = useState("sem-5");
-  const [marks, setMarks] = useState("42");
-  const [maxMarks, setMaxMarks] = useState("50");
+  const [marks, setMarks] = useState("78");
+  const [maxMarks, setMaxMarks] = useState("100");
   const [grade, setGrade] = useState("A");
   const [publishNow, setPublishNow] = useState(true);
+
+  const allSemesterOptions = useMemo(() => {
+    const byNum = new Map<number, (typeof semesters)[number]>();
+    for (const s of [...semesters].sort((a, b) => a.number - b.number)) {
+      const existing = byNum.get(s.number);
+      if (!existing || s.semesterId === `sem-${s.number}`) byNum.set(s.number, s);
+    }
+    return Array.from(byNum.values()).sort((a, b) => a.number - b.number);
+  }, [semesters]);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -43,7 +57,7 @@ export function AdminResultsView() {
 
     const obtained = Number(marks);
     const max = Number(maxMarks);
-    const pass = max > 0 && obtained / max >= 0.4;
+    const pass = isPassingGrade(grade) && max > 0 && obtained / max >= 0.4;
 
     await saveResultRecord(
       {
@@ -58,8 +72,8 @@ export function AdminResultsView() {
         academicYearId: academicYears[0]?.academicYearId ?? "ay-2026-27",
         marksObtained: obtained,
         maxMarks: max,
-        grade: grade.trim().toUpperCase(),
-        resultStatus: pass ? "pass" : "fail",
+        grade: grade.trim(),
+        resultStatus: grade === "Ab" ? "absent" : pass ? "pass" : "fail",
         isPublished: publishNow,
       },
       user
@@ -107,26 +121,46 @@ export function AdminResultsView() {
                 </NativeSelect>
               </div>
               <div className="space-y-1">
-                <Label>Semester</Label>
+                <Label>Semester (1–8)</Label>
                 <NativeSelect value={semesterId} onChange={(e) => setSemesterId(e.target.value)}>
-                  {semesters.map((s) => (
+                  {allSemesterOptions.map((s) => (
                     <option key={s.semesterId} value={s.semesterId}>{s.label}</option>
                   ))}
                 </NativeSelect>
               </div>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <div className="space-y-1">
                   <Label>Marks</Label>
-                  <Input type="number" value={marks} onChange={(e) => setMarks(e.target.value)} />
+                  <Input
+                    type="number"
+                    value={marks}
+                    onChange={(e) => {
+                      setMarks(e.target.value);
+                      setGrade(recommendVtuGrade(Number(e.target.value), Number(maxMarks)));
+                    }}
+                  />
                 </div>
                 <div className="space-y-1">
                   <Label>Max</Label>
-                  <Input type="number" value={maxMarks} onChange={(e) => setMaxMarks(e.target.value)} />
+                  <Input
+                    type="number"
+                    value={maxMarks}
+                    onChange={(e) => {
+                      setMaxMarks(e.target.value);
+                      setGrade(recommendVtuGrade(Number(marks), Number(e.target.value)));
+                    }}
+                  />
                 </div>
-                <div className="space-y-1">
-                  <Label>Grade</Label>
-                  <Input value={grade} onChange={(e) => setGrade(e.target.value)} />
-                </div>
+              </div>
+              <div className="space-y-1">
+                <Label>VTU Grade Option</Label>
+                <NativeSelect value={grade} onChange={(e) => setGrade(e.target.value)}>
+                  {VTU_GRADE_OPTIONS.map((g) => (
+                    <option key={g.grade} value={g.grade}>
+                      {g.label}
+                    </option>
+                  ))}
+                </NativeSelect>
               </div>
               <div className="flex items-center justify-between rounded-md border p-2.5">
                 <span className="text-xs font-medium">Publish immediately</span>
