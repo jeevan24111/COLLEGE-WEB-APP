@@ -53,10 +53,17 @@ export function AdminNewStudentView() {
     return matched.length > 0 ? matched : courses;
   }, [courses, selectedDeptId]);
 
-  const courseSemesters = useMemo(() => {
-    const matched = semesters.filter((s) => s.courseId === selectedCourseId);
-    return matched.length > 0 ? matched : semesters;
-  }, [semesters, selectedCourseId]);
+  const allSemesterOptions = useMemo(() => {
+    const byNum = new Map<number, (typeof semesters)[number]>();
+    for (const s of [...semesters].sort((a, b) => a.number - b.number)) {
+      const existing = byNum.get(s.number);
+      if (!existing || s.semesterId === `sem-${s.number}`) {
+        byNum.set(s.number, s);
+      }
+    }
+    const list = Array.from(byNum.values()).sort((a, b) => a.number - b.number);
+    return list.length > 0 ? list : semesters;
+  }, [semesters]);
 
   const filteredSections = useMemo(() => {
     const byDeptAndSem = sections.filter(
@@ -67,18 +74,12 @@ export function AdminNewStudentView() {
     return byDept.length > 0 ? byDept : sections;
   }, [sections, selectedDeptId, selectedSemId]);
 
-  // Keep course, semester, and section synchronized when department changes
+  // Keep course and section synchronized when department changes; preserve any chosen semester (1..8)
   useEffect(() => {
     if (deptCourses.length > 0 && !deptCourses.some((c) => c.courseId === selectedCourseId)) {
       form.setValue("courseId", deptCourses[0]!.courseId, { shouldValidate: true });
     }
   }, [deptCourses, selectedCourseId, form]);
-
-  useEffect(() => {
-    if (courseSemesters.length > 0 && !courseSemesters.some((s) => s.semesterId === selectedSemId)) {
-      form.setValue("semesterId", courseSemesters[0]!.semesterId, { shouldValidate: true });
-    }
-  }, [courseSemesters, selectedSemId, form]);
 
   useEffect(() => {
     const currentSec = form.getValues("sectionId");
@@ -223,9 +224,9 @@ export function AdminNewStudentView() {
               ) : null}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="stu-sem">Semester</Label>
+              <Label htmlFor="stu-sem">Semester (1–8)</Label>
               <NativeSelect id="stu-sem" {...form.register("semesterId")}>
-                {courseSemesters.map((s) => (
+                {allSemesterOptions.map((s) => (
                   <option key={s.semesterId} value={s.semesterId}>
                     {s.label}
                   </option>
