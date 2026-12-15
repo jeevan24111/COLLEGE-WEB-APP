@@ -83,7 +83,7 @@ export function resolveBulkStudentRows(
       ? refs.departments.find(
           (d) =>
             d.departmentId.toLowerCase() === deptInput.toLowerCase() ||
-            d.code.toLowerCase() === deptInput.toLowerCase() ||
+            d.code.replace(/\s+/g, "").toLowerCase() === deptInput.replace(/\s+/g, "").toLowerCase() ||
             d.name.toLowerCase() === deptInput.toLowerCase()
         )
       : undefined;
