@@ -74,6 +74,18 @@ export function AdminBulkStudentImportDialog({
     });
   }, [csvText, defaults, departments, courses, academicYears, semesters, sections, existingStudents]);
 
+  const allSemesterOptions = useMemo(() => {
+    const byNum = new Map<number, (typeof semesters)[number]>();
+    for (const s of [...semesters].sort((a, b) => a.number - b.number)) {
+      const existing = byNum.get(s.number);
+      if (!existing || s.semesterId === `sem-${s.number}`) {
+        byNum.set(s.number, s);
+      }
+    }
+    const list = Array.from(byNum.values()).sort((a, b) => a.number - b.number);
+    return list.length > 0 ? list : semesters;
+  }, [semesters]);
+
   const validRows = parsedRows.filter((r) => !r.error);
   const invalidRows = parsedRows.filter((r) => Boolean(r.error));
 
@@ -81,7 +93,7 @@ export function AdminBulkStudentImportDialog({
     const sampleDept = departments[0]?.code ?? "CSE";
     const sampleCourse = courses[0]?.code ?? "BECSE";
     const sampleYear = academicYears[0]?.label ?? "2026-27";
-    const sampleSem = semesters[0]?.label ?? "Semester 5";
+    const sampleSem = allSemesterOptions.find((s) => s.number === 5)?.label ?? allSemesterOptions[0]?.label ?? "Semester 5";
     const sampleSec = sections[0]?.name ?? "CSE 5A";
 
     const csv = generateCsvContent(
@@ -256,7 +268,7 @@ export function AdminBulkStudentImportDialog({
                 value={defaults.semesterId}
                 onChange={(e) => setDefaults((d) => ({ ...d, semesterId: e.target.value }))}
               >
-                {semesters.map((s) => (
+                {allSemesterOptions.map((s) => (
                   <option key={s.semesterId} value={s.semesterId}>
                     {s.label}
                   </option>
