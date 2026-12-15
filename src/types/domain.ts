@@ -424,3 +424,17 @@ export interface CollegeSettings {
   updatedBy?: string;
 }
 
+export interface StudentBatch {
+  batchId: string;
+  name: string;
+  description: string;
+  sectionId: string;
+  sectionName?: string;
+  teacherUid: string;
+  teacherName?: string;
+  studentIds: string[];
+  studentUids: string[];
+  createdAt: TimestampLike;
+  updatedAt: TimestampLike;
+}
+
