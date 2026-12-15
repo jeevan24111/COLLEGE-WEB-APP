@@ -115,6 +115,11 @@ const TeacherAssignmentDetailView = lazy(() =>
 const TeacherNoticesView = lazy(() =>
   import("@/features/notices/TeacherNoticesView").then((m) => ({ default: m.TeacherNoticesView }))
 );
+const TeacherInternalMarksView = lazy(() =>
+  import("@/features/results/TeacherInternalMarksView").then((m) => ({
+    default: m.TeacherInternalMarksView,
+  }))
+);
 const TeacherProfileView = lazy(() =>
   import("@/features/common/TeacherProfileView").then((m) => ({ default: m.TeacherProfileView }))
 );
@@ -258,6 +263,7 @@ export function App() {
             <Route path="assignments" element={<TeacherAssignmentsView />} />
             <Route path="assignments/new" element={<TeacherNewAssignmentView />} />
             <Route path="assignments/:assignmentId" element={<TeacherAssignmentDetailView />} />
+            <Route path="results" element={<TeacherInternalMarksView />} />
             <Route path="notices" element={<TeacherNoticesView />} />
             <Route path="profile" element={<TeacherProfileView />} />
             <Route path="settings" element={<ProfileAndSettingsView mode="settings" />} />
