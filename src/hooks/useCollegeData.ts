@@ -15,13 +15,15 @@ import {
   getTeacherByUid,
 } from "@/services/users/userService";
 
+const REF_STALE_MS = 2 * 60 * 1000;
+
 export function useAcademicReferences() {
-  const departmentsQuery = useQuery({ queryKey: ["departments"], queryFn: getDepartments });
-  const coursesQuery = useQuery({ queryKey: ["courses"], queryFn: getCourses });
-  const academicYearsQuery = useQuery({ queryKey: ["academicYears"], queryFn: getAcademicYears });
-  const semestersQuery = useQuery({ queryKey: ["semesters"], queryFn: getSemesters });
-  const sectionsQuery = useQuery({ queryKey: ["sections"], queryFn: getSections });
-  const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: getSubjects });
+  const departmentsQuery = useQuery({ queryKey: ["departments"], queryFn: getDepartments, staleTime: REF_STALE_MS });
+  const coursesQuery = useQuery({ queryKey: ["courses"], queryFn: getCourses, staleTime: REF_STALE_MS });
+  const academicYearsQuery = useQuery({ queryKey: ["academicYears"], queryFn: getAcademicYears, staleTime: REF_STALE_MS });
+  const semestersQuery = useQuery({ queryKey: ["semesters"], queryFn: getSemesters, staleTime: REF_STALE_MS });
+  const sectionsQuery = useQuery({ queryKey: ["sections"], queryFn: getSections, staleTime: REF_STALE_MS });
+  const subjectsQuery = useQuery({ queryKey: ["subjects"], queryFn: getSubjects, staleTime: REF_STALE_MS });
 
   return {
     departments: departmentsQuery.data ?? [],
