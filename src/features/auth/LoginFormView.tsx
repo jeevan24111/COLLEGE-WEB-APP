@@ -46,6 +46,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ThemeToggle } from "@/components/common/ThemeToggle";
+import { SeasonalAmbientOverlay } from "@/components/common/SeasonalAmbientEffect";
 import { cn } from "@/lib/utils/cn";
 import type { UserRole } from "@/types/domain";
 
@@ -291,6 +292,7 @@ export function LoginFormView() {
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background">
+      <SeasonalAmbientOverlay />
       {/* Real Campus Photo + Festival Ambient Backdrop */}
       <div
         aria-hidden="true"
