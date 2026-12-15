@@ -10,17 +10,24 @@ import {
 } from "@/services/shared/helpers";
 import type { AttachmentRef, CollegeEvent, Notice, UserProfile } from "@/types/domain";
 
+export const BATCH_NOTICE_PREFIX = "__BATCH__:";
+
 export async function getNotices(): Promise<Notice[]> {
   if (isUsingDemoAdapter()) {
-    return [...getDemoState().notices].sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
+    return [...getDemoState().notices]
+      .filter((n) => !(n.status === "draft" && n.title.startsWith(BATCH_NOTICE_PREFIX)))
+      .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
   const supabase = getSupabaseClient()!;
   const { data, error } = await supabase
     .from("notices")
     .select("*")
+    .neq("status", "draft")
     .order("published_at", { ascending: false });
   if (error) throw new Error(error.message);
-  return (data ?? []).map((row) => mapRowToDomain<Notice>(row as Record<string, unknown>));
+  return (data ?? [])
+    .map((row) => mapRowToDomain<Notice>(row as Record<string, unknown>))
+    .filter((n) => !n.title.startsWith(BATCH_NOTICE_PREFIX));
 }
 
 export async function createNotice(
