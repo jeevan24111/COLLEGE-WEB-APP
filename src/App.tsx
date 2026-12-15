@@ -3,7 +3,6 @@ import { Navigate, Outlet, Route, Routes } from "react-router-dom";
 import { AppProviders } from "@/components/providers/AppProviders";
 import { RoleGuard } from "@/features/auth/AuthContext";
 import { AppShell } from "@/components/layout/AppShell";
-import { SeasonalAmbientOverlay } from "@/components/common/SeasonalAmbientEffect";
 import type { UserRole } from "@/types/domain";
 
 import { HomeRedirectView } from "@/features/auth/HomeRedirectView";
@@ -219,7 +218,6 @@ function ProtectedPortalLayout({ allowedRoles }: { allowedRoles: UserRole[] }) {
 export function App() {
   return (
     <AppProviders>
-      <SeasonalAmbientOverlay />
       <Suspense fallback={<RouteLoadingFallback />}>
         <Routes>
           <Route path="/" element={<HomeRedirectView />} />
