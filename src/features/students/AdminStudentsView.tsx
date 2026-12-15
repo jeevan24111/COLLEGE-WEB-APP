@@ -42,7 +42,18 @@ export function AdminStudentsView() {
 
   const columns: ColumnDef<StudentRecord>[] = [
     { accessorKey: "usn", header: "USN" },
-    { accessorKey: "displayName", header: "Student Name" },
+    {
+      accessorKey: "displayName",
+      header: "Student Name",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-2">
+          <span className="font-medium">{row.original.displayName}</span>
+          {row.original.status !== "active" ? (
+            <Badge variant="secondary">{row.original.status}</Badge>
+          ) : null}
+        </div>
+      ),
+    },
     { accessorKey: "email", header: "Email" },
     {
       accessorKey: "departmentId",
@@ -52,20 +63,18 @@ export function AdminStudentsView() {
         row.original.departmentId,
     },
     {
+      accessorKey: "semesterId",
+      header: "Semester",
+      cell: ({ row }) =>
+        semesters.find((s) => s.semesterId === row.original.semesterId)?.label ??
+        row.original.semesterId,
+    },
+    {
       accessorKey: "sectionId",
       header: "Section",
       cell: ({ row }) =>
         sections.find((s) => s.sectionId === row.original.sectionId)?.name ??
         row.original.sectionId,
-    },
-    {
-      accessorKey: "status",
-      header: "Status",
-      cell: ({ row }) => (
-        <Badge variant={row.original.status === "active" ? "success" : "secondary"}>
-          {row.original.status}
-        </Badge>
-      ),
     },
   ];
 
