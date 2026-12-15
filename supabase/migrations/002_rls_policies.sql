@@ -206,7 +206,7 @@ CREATE POLICY "attendance_summaries_read" ON public.attendance_summaries
   USING (
     student_uid = (select auth.uid())
     OR public.is_admin()
-    OR (public.is_teacher() AND public.teacher_assigned_class(section_id, subject_id))
+    OR (public.is_teacher() AND public.teacher_assigned_section(section_id))
   );
 
 -- Examinations & Results
@@ -220,6 +220,15 @@ CREATE POLICY "results_read" ON public.results
   USING (
     public.is_admin()
     OR (student_uid = (select auth.uid()) AND is_published = TRUE)
+    OR (
+      public.is_teacher()
+      AND is_published = TRUE
+      AND EXISTS (
+        SELECT 1 FROM public.students st
+        WHERE st.uid = results.student_uid
+          AND public.teacher_assigned_section(st.section_id)
+      )
+    )
   );
 CREATE POLICY "results_admin_write" ON public.results
   FOR ALL TO authenticated USING (public.is_admin()) WITH CHECK (public.is_admin());
