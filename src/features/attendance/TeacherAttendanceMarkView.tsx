@@ -1,12 +1,28 @@
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { CheckCheck, ClipboardCheck, UserCheck, UserX } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCheck,
+  ClipboardCheck,
+  Clock,
+  UserCheck,
+  UserX,
+  WifiOff,
+} from "lucide-react";
 import { useAuth } from "@/features/auth/AuthContext";
-import { useTeacherScope } from "@/hooks/useCollegeData";
-import { submitAttendanceSession } from "@/services/attendance/attendanceService";
-import { getStudents } from "@/services/users/userService";
+import { useAcademicReferences, useTeacherScope } from "@/hooks/useCollegeData";
+import {
+  getClassSessions,
+  submitAttendanceSession,
+} from "@/services/attendance/attendanceService";
+import { getTimetables } from "@/services/timetable/timetableService";
+import { getStudents, getTeachers } from "@/services/users/userService";
+import {
+  enqueueOfflineAttendance,
+  isLikelyNetworkError,
+} from "@/lib/utils/offlineAttendanceQueue";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EmptyState } from "@/components/common/EmptyState";
@@ -20,10 +36,12 @@ import { cn } from "@/lib/utils/cn";
 function MarkAttendanceContent() {
   const { user } = useAuth();
   const uid = user?.uid ?? "";
+  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
 
   const { assigned } = useTeacherScope(uid);
+  const { subjects } = useAcademicReferences();
 
   const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -54,6 +72,55 @@ function MarkAttendanceContent() {
     enabled: Boolean(activeAssignment?.sectionId),
   });
 
+  const { data: sectionSessions = [] } = useQuery({
+    queryKey: ["classSessions", "section", activeAssignment?.sectionId],
+    queryFn: () => getClassSessions({ sectionId: activeAssignment!.sectionId }),
+    enabled: Boolean(activeAssignment?.sectionId),
+  });
+
+  const { data: sectionTimetable = [] } = useQuery({
+    queryKey: ["timetables", "section", activeAssignment?.sectionId],
+    queryFn: () => getTimetables({ sectionId: activeAssignment!.sectionId }),
+    enabled: Boolean(activeAssignment?.sectionId),
+  });
+
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers"],
+    queryFn: getTeachers,
+  });
+
+  const bookedOnSelectedDate = useMemo(() => {
+    const teacherMap = new Map(teachers.map((t) => [t.uid, t.displayName]));
+    const subjectMap = new Map(subjects.map((s) => [s.subjectId, `${s.subjectCode} — ${s.subjectName}`]));
+    return sectionSessions
+      .filter((cs) => cs.date === date && cs.status === "completed")
+      .sort((a, b) => a.startTime.localeCompare(b.startTime))
+      .map((cs) => ({
+        ...cs,
+        teacherName: teacherMap.get(cs.teacherUid) ?? "Faculty",
+        subjectLabel: subjectMap.get(cs.subjectId) ?? cs.subjectId,
+        isMine: cs.teacherUid === uid,
+      }));
+  }, [sectionSessions, date, teachers, subjects, uid]);
+
+  const scheduledForWeekday = useMemo(() => {
+    if (!date) return [];
+    const dayIdx = new Date(`${date}T00:00:00`).getDay();
+    const dayCode = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"][dayIdx] ?? "";
+    return sectionTimetable
+      .filter((t) => t.dayOfWeek === dayCode && !t.isCancelled)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [sectionTimetable, date]);
+
+  const conflictingBooking = useMemo(() => {
+    if (!startTime || !endTime) return null;
+    return (
+      bookedOnSelectedDate.find(
+        (b) => !(endTime <= b.startTime || startTime >= b.endTime)
+      ) ?? null
+    );
+  }, [bookedOnSelectedDate, startTime, endTime]);
+
   useEffect(() => {
     const next: Record<string, "present" | "absent"> = {};
     for (const s of students) {
@@ -81,6 +148,44 @@ function MarkAttendanceContent() {
 
   const handleConfirmSubmit = async () => {
     if (!user || !activeAssignment || students.length === 0) return;
+    if (conflictingBooking) {
+      toast.error(
+        `Time slot already booked by ${conflictingBooking.teacherName} (${conflictingBooking.startTime}–${conflictingBooking.endTime}).`
+      );
+      return;
+    }
+
+    const mappedRecords = students.map((s) => ({
+      studentId: s.studentId,
+      studentUid: s.uid,
+      usn: s.usn,
+      studentName: s.displayName,
+      status: statusMap[s.studentId] ?? "present",
+    }));
+
+    const saveOfflineAndRedirect = () => {
+      enqueueOfflineAttendance({
+        queuedByUid: user.uid,
+        subjectId: activeAssignment.subjectId,
+        subjectCode: activeAssignment.subjectCode ?? activeAssignment.subjectId,
+        sectionId: activeAssignment.sectionId,
+        sectionName: activeAssignment.sectionName ?? activeAssignment.sectionId,
+        date,
+        startTime,
+        endTime,
+        topic,
+        records: mappedRecords,
+      });
+      setConfirmOpen(false);
+      toast.success("Offline mode: Attendance saved locally and will auto-sync when internet is back.");
+      navigate("/teacher/attendance");
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      saveOfflineAndRedirect();
+      return;
+    }
+
     setSubmitting(true);
     try {
       const result = await submitAttendanceSession(
@@ -91,13 +196,7 @@ function MarkAttendanceContent() {
           startTime,
           endTime,
           topic,
-          records: students.map((s) => ({
-            studentId: s.studentId,
-            studentUid: s.uid,
-            usn: s.usn,
-            studentName: s.displayName,
-            status: statusMap[s.studentId] ?? "present",
-          })),
+          records: mappedRecords,
         },
         user
       );
@@ -108,7 +207,12 @@ function MarkAttendanceContent() {
       toast.success(
         `Attendance saved for ${result.recordedCount} students (Session ${result.sessionId}).`
       );
+      navigate("/teacher/attendance");
     } catch (err) {
+      if (isLikelyNetworkError(err)) {
+        saveOfflineAndRedirect();
+        return;
+      }
       toast.error(err instanceof Error ? err.message : "Failed to save attendance session.");
     } finally {
       setSubmitting(false);
@@ -191,6 +295,80 @@ function MarkAttendanceContent() {
                   value={topic}
                   onChange={(e) => setTopic(e.target.value)}
                 />
+              </div>
+
+              {/* Other Teachers' Booked & Scheduled Class Slots */}
+              <div className="space-y-2 sm:col-span-2 lg:col-span-4 rounded-xl border bg-muted/25 p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <Clock className="h-3.5 w-3.5 text-primary" />
+                    Booked &amp; Scheduled Slots for {activeAssignment?.sectionName ?? "Class"} on {date}
+                  </p>
+                  {typeof navigator !== "undefined" && !navigator.onLine ? (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-300">
+                      <WifiOff className="h-3 w-3" />
+                      Offline — Will Auto-Sync When Reconnected
+                    </span>
+                  ) : null}
+                </div>
+
+                {bookedOnSelectedDate.length === 0 && scheduledForWeekday.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    All time slots are free for this section on {date}.
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {bookedOnSelectedDate.map((b) => (
+                      <div
+                        key={b.sessionId}
+                        className={cn(
+                          "rounded-lg border px-2.5 py-1.5 text-xs",
+                          b.isMine
+                            ? "border-primary/30 bg-primary/10 text-primary dark:text-sky-300"
+                            : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-200"
+                        )}
+                      >
+                        <span className="font-semibold">
+                          {b.startTime}–{b.endTime}
+                        </span>{" "}
+                        · {b.subjectLabel} ·{" "}
+                        <span className="font-medium">
+                          Booked by {b.isMine ? "You" : b.teacherName}
+                        </span>
+                      </div>
+                    ))}
+                    {scheduledForWeekday
+                      .filter(
+                        (slot) =>
+                          !bookedOnSelectedDate.some(
+                            (b) => b.startTime === slot.startTime && b.endTime === slot.endTime
+                          )
+                      )
+                      .map((slot) => (
+                        <div
+                          key={slot.slotId}
+                          className="rounded-lg border border-border/80 bg-background/70 px-2.5 py-1.5 text-xs text-muted-foreground"
+                        >
+                          <span className="font-semibold text-foreground">
+                            {slot.startTime}–{slot.endTime}
+                          </span>{" "}
+                          · Scheduled: {slot.subjectCode} ({slot.teacherName})
+                        </div>
+                      ))}
+                  </div>
+                )}
+
+                {conflictingBooking ? (
+                  <div className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 text-xs text-destructive">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>
+                      Slot <strong>{conflictingBooking.startTime}–{conflictingBooking.endTime}</strong> in{" "}
+                      <strong>{activeAssignment?.sectionName}</strong> is already booked by{" "}
+                      <strong>{conflictingBooking.teacherName}</strong> ({conflictingBooking.subjectLabel}).
+                      Select a non-overlapping time slot to mark attendance.
+                    </span>
+                  </div>
+                ) : null}
               </div>
             </CardContent>
           </Card>
@@ -297,9 +475,13 @@ function MarkAttendanceContent() {
                     <span className="font-semibold text-success">{counts.present} Present</span> ·{" "}
                     <span className="font-semibold text-destructive">{counts.absent} Absent</span>
                   </p>
-                  <Button type="button" onClick={() => setConfirmOpen(true)}>
+                  <Button
+                    type="button"
+                    disabled={Boolean(conflictingBooking)}
+                    onClick={() => setConfirmOpen(true)}
+                  >
                     <ClipboardCheck className="h-4 w-4" />
-                    Review & Submit Attendance
+                    {conflictingBooking ? "Selected Slot Already Booked" : "Review & Submit Attendance"}
                   </Button>
                 </div>
               ) : null}
