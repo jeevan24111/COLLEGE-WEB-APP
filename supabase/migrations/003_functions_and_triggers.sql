@@ -113,6 +113,16 @@ BEGIN
     RAISE EXCEPTION 'Attendance has already been recorded for this class session. Use the correction workflow to update individual records.';
   END IF;
 
+  IF EXISTS (
+    SELECT 1 FROM public.class_sessions cs
+    WHERE cs.section_id = p_section_id
+      AND cs.date = p_date
+      AND cs.status = 'completed'
+      AND NOT (p_end_time <= cs.start_time OR p_start_time >= cs.end_time)
+  ) THEN
+    RAISE EXCEPTION 'This class time slot (%–%) is already booked for section % on %. Choose a free slot.', p_start_time, p_end_time, p_section_id, p_date;
+  END IF;
+
   v_total := jsonb_array_length(p_records);
   SELECT
     COUNT(*) FILTER (WHERE r->>'status' = 'present'),
