@@ -11,11 +11,18 @@ import {
 import type { AttachmentRef, CollegeEvent, Notice, UserProfile } from "@/types/domain";
 
 export const BATCH_NOTICE_PREFIX = "__BATCH__:";
+export const INTERNAL_MARK_PREFIX = "__INTERNAL_MARK__:";
 
 export async function getNotices(): Promise<Notice[]> {
   if (isUsingDemoAdapter()) {
     return [...getDemoState().notices]
-      .filter((n) => !(n.status === "draft" && n.title.startsWith(BATCH_NOTICE_PREFIX)))
+      .filter(
+        (n) =>
+          !(
+            n.status === "draft" &&
+            (n.title.startsWith(BATCH_NOTICE_PREFIX) || n.title.startsWith(INTERNAL_MARK_PREFIX))
+          )
+      )
       .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt));
   }
   const supabase = getSupabaseClient()!;
@@ -27,7 +34,10 @@ export async function getNotices(): Promise<Notice[]> {
   if (error) throw new Error(error.message);
   return (data ?? [])
     .map((row) => mapRowToDomain<Notice>(row as Record<string, unknown>))
-    .filter((n) => !n.title.startsWith(BATCH_NOTICE_PREFIX));
+    .filter(
+      (n) =>
+        !n.title.startsWith(BATCH_NOTICE_PREFIX) && !n.title.startsWith(INTERNAL_MARK_PREFIX)
+    );
 }
 
 export async function createNotice(
