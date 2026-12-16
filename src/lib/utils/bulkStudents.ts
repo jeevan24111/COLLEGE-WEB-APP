@@ -67,8 +67,9 @@ export function resolveBulkStudentRows(
     existingStudents: StudentRecord[];
   }
 ): ParsedBulkStudentRow[] {
-  const seenEmails = new Set(refs.existingStudents.map((s) => s.email.toLowerCase()));
-  const seenUsns = new Set(refs.existingStudents.map((s) => s.usn.toUpperCase()));
+  const existing = refs.existingStudents ?? [];
+  const seenEmails = new Set(existing.map((s) => s.email.toLowerCase()));
+  const seenUsns = new Set(existing.map((s) => s.usn.toUpperCase()));
 
   return rawRows.map((row, idx) => {
     const rowNumber = idx + 2; // 1-based line number accounting for CSV header
@@ -79,11 +80,13 @@ export function resolveBulkStudentRows(
     const usn = pick(row, ["usn", "registration_no", "reg_no", "roll_no"]).toUpperCase();
 
     const deptInput = pick(row, ["department", "department_id", "dept", "dept_code"]);
+    const normalizedDeptInput = deptInput.replace(/[^a-z0-9]/gi, "").toLowerCase();
+    const normalizedDeptAlias = normalizedDeptInput === "ce" ? "cv" : normalizedDeptInput;
     const deptMatch = deptInput
       ? refs.departments.find(
           (d) =>
             d.departmentId.toLowerCase() === deptInput.toLowerCase() ||
-            d.code.replace(/\s+/g, "").toLowerCase() === deptInput.replace(/\s+/g, "").toLowerCase() ||
+            d.code.replace(/[^a-z0-9]/gi, "").toLowerCase() === normalizedDeptAlias ||
             d.name.toLowerCase() === deptInput.toLowerCase()
         )
       : undefined;
