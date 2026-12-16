@@ -272,8 +272,11 @@ export function StudentResultsView() {
             <CardContent className="space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">Branch</label>
+                  <label htmlFor="vtu-branch" className="text-xs font-medium text-muted-foreground">
+                    Branch
+                  </label>
                   <NativeSelect
+                    id="vtu-branch"
                     value={vtuBranchCode}
                     onChange={(e) => setVtuBranchCode(e.target.value)}
                   >
@@ -285,8 +288,11 @@ export function StudentResultsView() {
                   </NativeSelect>
                 </div>
                 <div className="space-y-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">Semester (1–8)</label>
+                  <label htmlFor="vtu-semester" className="text-xs font-medium text-muted-foreground">
+                    Semester (1–8)
+                  </label>
                   <NativeSelect
+                    id="vtu-semester"
                     value={vtuSemesterNum}
                     onChange={(e) => setVtuSemesterNum(e.target.value)}
                   >
